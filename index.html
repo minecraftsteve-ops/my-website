@@ -3,10 +3,184 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My Website</title>
+  <title>About Me – Steven Zhu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --card: #ffffff;
+      --text: #22201c;
+      --muted: #6b665e;
+      --accent: #c2562b;
+      --line: #e7e1d7;
+      --fill: #fdf1e3;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #171614;
+        --card: #211f1c;
+        --text: #f1ede6;
+        --muted: #a39d93;
+        --accent: #ec8a5e;
+        --line: #34312c;
+        --fill: #3a2a1f;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", system-ui, sans-serif;
+      line-height: 1.65;
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 64px 16px 80px;
+    }
+
+    header { margin-bottom: 48px; }
+
+    .eyebrow {
+      color: var(--accent);
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.8rem;
+      margin: 0 0 8px;
+    }
+
+    h1, h2 {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 600;
+      line-height: 1.15;
+    }
+
+    h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); margin: 0 0 16px; }
+
+    .intro { color: var(--muted); font-size: 1.1rem; margin: 0; }
+
+    ol.outline {
+      list-style: none;
+      counter-reset: part;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 20px;
+    }
+
+    ol.outline > li {
+      counter-increment: part;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px 24px 20px;
+    }
+
+    h2 {
+      font-size: 1.4rem;
+      margin: 0 0 12px;
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    h2::before {
+      content: counter(part, upper-roman) ".";
+      color: var(--accent);
+      min-width: 2.2ch;
+    }
+
+    ul { margin: 0; padding-left: 1.2em; }
+    ul li { margin-bottom: 6px; }
+    ul li::marker { color: var(--accent); }
+
+    .fill {
+      background: var(--fill);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-style: italic;
+    }
+
+    footer {
+      margin-top: 48px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+  </style>
 </head>
 <body>
-  <h1>Hello, world!</h1>
-  <p>My website is coming soon.</p>
+  <main>
+    <header>
+      <p class="eyebrow">About Me</p>
+      <h1>Steven Zhu</h1>
+      <p class="intro">An essay outline about who I am: where I come from, what I care about, and where I'm headed.</p>
+    </header>
+
+    <ol class="outline">
+      <li>
+        <h2>Introduction</h2>
+        <ul>
+          <li><strong>Hook:</strong> open with a moment, quote, or detail that captures me <span class="fill">e.g., a favorite memory or something people always notice about me</span></li>
+          <li><strong>Who I am in one sentence:</strong> <span class="fill">student / creator / builder — your own words</span></li>
+          <li><strong>Thesis:</strong> my background, my interests, and my values have shaped who I am and who I want to become.</li>
+        </ul>
+      </li>
+
+      <li>
+        <h2>Background</h2>
+        <ul>
+          <li>Where I grew up <span class="fill">city / country</span> and what it was like</li>
+          <li>My family and the people who influenced me most</li>
+          <li>A turning point or experience that changed how I see things</li>
+        </ul>
+      </li>
+
+      <li>
+        <h2>Interests &amp; Passions</h2>
+        <ul>
+          <li>What I love doing in my free time <span class="fill">e.g., coding, games, sports, music</span></li>
+          <li>How I got started with it</li>
+          <li>Something I've made, learned, or achieved that I'm proud of — like building this website</li>
+        </ul>
+      </li>
+
+      <li>
+        <h2>Values &amp; Character</h2>
+        <ul>
+          <li>Two or three words that describe me <span class="fill">e.g., curious, determined, kind</span></li>
+          <li>A short story that shows one of those traits in action</li>
+          <li>What matters most to me and why</li>
+        </ul>
+      </li>
+
+      <li>
+        <h2>Goals &amp; Future</h2>
+        <ul>
+          <li>What I'm working toward right now</li>
+          <li>Where I see myself in the future <span class="fill">school, career, or dream project</span></li>
+          <li>How my background and interests connect to those goals</li>
+        </ul>
+      </li>
+
+      <li>
+        <h2>Conclusion</h2>
+        <ul>
+          <li>Restate the thesis in a fresh way</li>
+          <li>Tie back to the hook from the introduction</li>
+          <li>End with a closing thought about who I'm becoming</li>
+        </ul>
+      </li>
+    </ol>
+
+    <footer>© 2026 Steven Zhu</footer>
+  </main>
 </body>
 </html>
