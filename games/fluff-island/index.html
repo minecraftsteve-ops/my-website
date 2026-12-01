@@ -410,9 +410,9 @@ const animals = [
       const tail = pivot('tail', [-.66, .98, 0]);
       if (!window.SHEEP_GLB || !THREE.GLTFLoader) return;
       const skin = '#2b2524', wool = '#f3efe6';
-      const palette = {Skin:skin, Head:skin, Ears:skin, Lids:skin, EarInner:'#9c6a6a', Hooves:'#5a504c',
+      const palette = {Skin:skin, Head:skin, Ears:skin, EarInner:'#9c6a6a', Hooves:'#5a504c',
         Eyes:'#fbf6ec', Pupils:'#120c08', Shine:'#ffffff', Nose:'#5e5250', Topknot:wool, Tail:wool, Wool:wool};
-      const isHead = name => /^(Head|Ears|EarInner|Eyes|Pupils|Shine|Lids|Nose|Topknot)$/.test(name);
+      const isHead = name => /^(Head|Ears|EarInner|Eyes|Pupils|Shine|Nose|Topknot)$/.test(name);
       const bytes = Uint8Array.from(atob(window.SHEEP_GLB), c => c.charCodeAt(0));
       new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
         const meshes = [];
