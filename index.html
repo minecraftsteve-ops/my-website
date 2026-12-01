@@ -3,21 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>StevenZhu Games</title>
-  <meta name="color-scheme" content="light">
+  <title>Steven Zhu</title>
+  <meta name="color-scheme" content="light only">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --pink: #f0357f;
-      --cyan: #0796b0;
-      --green: #2a9d3a;
-      --bg: #f7f8fc;
+      color-scheme: light;
+      --bg: #fffaf6;
       --card: #ffffff;
-      --text: #1f1d33;
-      --muted: #6a6880;
-      --border: #e4e5f0;
+      --text: #2e2a3b;
+      --muted: #7a7489;
+      --border: #f0e8e2;
+      --peach: #ffb38a;
+      --rose: #f58fb0;
+      --lilac: #b9a5f5;
+      --sky: #9fd6f2;
+      --accent: #e0668f;
     }
 
     * { box-sizing: border-box; }
@@ -26,187 +29,181 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: "Nunito", system-ui, sans-serif;
-      line-height: 1.6;
+      font-family: "Quicksand", system-ui, sans-serif;
+      font-weight: 500;
+      line-height: 1.65;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
 
     h1, h2 {
       font-family: "Fredoka", sans-serif;
-      font-weight: 600;
+      font-weight: 500;
       line-height: 1.1;
       margin: 0;
     }
 
     a { color: inherit; text-decoration: none; }
 
-    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
     @media (min-width: 640px) { .wrap { padding: 0 24px; } }
-
-    .pink { color: var(--pink); }
-    .cyan { color: var(--cyan); }
-    .muted { color: var(--muted); }
-
-    .label {
-      font-family: "Fredoka", sans-serif;
-      font-weight: 600;
-      font-size: 0.95rem;
-      color: var(--pink);
-      margin: 0 0 8px;
-    }
 
     /* ---------- Nav ---------- */
     nav {
       position: fixed;
-      inset: 0 0 auto 0;
+      top: 14px; left: 0; right: 0;
       z-index: 50;
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
     }
-    nav .wrap {
+    nav .bar {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+    nav .inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 68px;
       gap: 12px;
+      padding: 8px 8px 8px 20px;
+      background: rgba(255, 255, 255, 0.8);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: 0 6px 24px #2e2a3b0d;
     }
-    .logo { display: flex; align-items: center; gap: 10px; }
-    .badge-logo {
-      width: 38px; height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, var(--pink), #ff7aa8);
-      color: #fff;
-      display: grid; place-items: center;
-      font-family: "Fredoka", sans-serif;
-      font-weight: 700;
-      font-size: 0.95rem;
-      flex-shrink: 0;
-    }
-    .logo-text {
+    .name {
       font-family: "Fredoka", sans-serif;
       font-weight: 600;
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       white-space: nowrap;
     }
-
-    .tabs { display: flex; gap: 6px; }
+    .tabs { display: flex; gap: 4px; }
     .tab {
       font-family: "Fredoka", sans-serif;
-      font-weight: 500;
       font-size: 1rem;
       color: var(--muted);
-      padding: 6px 16px;
+      padding: 8px 18px;
       border-radius: 999px;
       transition: background .2s, color .2s;
     }
-    .tab:hover { color: var(--text); background: #eef0f7; }
-    .tab[aria-current="page"] { color: #fff; background: var(--text); }
+    .tab:hover { color: var(--text); background: #fbefe8; }
+    .tab[aria-current="page"] { color: #fff; background: var(--accent); }
 
-    @media (max-width: 480px) {
-      .badge-logo { width: 32px; height: 32px; border-radius: 10px; font-size: 0.8rem; }
-      .logo { gap: 8px; }
-      .logo-text { font-size: 1rem; }
-      .tab { padding: 6px 12px; font-size: 0.9rem; }
+    @media (max-width: 400px) {
+      .name { font-size: 1.05rem; }
+      .tab { padding: 7px 13px; font-size: 0.95rem; }
     }
 
-    /* ---------- Hero ---------- */
-    .hero {
+    /* ---------- Soft background blobs ---------- */
+    .blobs { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(50px);
+      opacity: 0.55;
+    }
+    .b1 { width: 380px; height: 380px; background: var(--peach); top: -80px; left: -100px; }
+    .b2 { width: 320px; height: 320px; background: var(--lilac); top: 80px;  right: -90px; }
+    .b3 { width: 280px; height: 280px; background: var(--sky);  bottom: -60px; left: 35%; opacity: 0.4; }
+
+    /* ---------- Home ---------- */
+    .home {
       position: relative;
-      overflow: hidden;
-      padding-top: 68px;
-      background:
-        radial-gradient(circle at 15% 20%, #ffd6e7 0, transparent 40%),
-        radial-gradient(circle at 85% 30%, #d2f3f8 0, transparent 40%),
-        var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      padding: 120px 0 80px;
     }
-    .hero .wrap {
-      display: grid; gap: 40px; align-items: center;
-      padding-top: 72px; padding-bottom: 96px;
+    .home .wrap {
+      position: relative;
+      display: grid;
+      gap: 48px;
+      align-items: center;
+      width: 100%;
     }
-    @media (min-width: 900px) {
-      .hero .wrap { grid-template-columns: 1.1fr 0.9fr; padding-top: 110px; padding-bottom: 130px; }
-      .hero { min-height: 100vh; }
+    @media (min-width: 860px) {
+      .home .wrap { grid-template-columns: 1.15fr 0.85fr; }
     }
-    .hero h1 { font-size: clamp(2.6rem, 8vw, 4.6rem); margin-bottom: 20px; }
-    .hero p.lead { font-size: 1.15rem; max-width: 32rem; margin: 0 0 32px; }
-
-    .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 14px 28px;
-      border-radius: 999px;
-      background: var(--pink);
-      color: #fff;
+    .hello {
       font-family: "Fredoka", sans-serif;
-      font-weight: 600;
-      font-size: 1.05rem;
-      box-shadow: 0 8px 20px #f0357f40;
-      transition: transform .2s, box-shadow .2s;
+      font-size: 1.15rem;
+      color: var(--accent);
+      margin: 0 0 6px;
     }
-    .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 26px #f0357f55; }
+    .home h1 { font-size: clamp(3rem, 10vw, 5.2rem); margin-bottom: 18px; }
+    .home p.lead {
+      font-size: 1.15rem;
+      color: var(--muted);
+      max-width: 28rem;
+      margin: 0;
+    }
 
-    .screen {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 28px;
-      aspect-ratio: 16 / 10;
-      overflow: hidden;
-      box-shadow: 0 24px 60px #1f1d3318;
-    }
-    .screen svg { width: 100%; height: 100%; display: block; }
+    .art { display: grid; place-items: center; }
+    .art svg { width: min(100%, 360px); height: auto; }
 
     /* ---------- About ---------- */
-    .page-head {
-      padding: 128px 0 40px;
-      background:
-        radial-gradient(circle at 10% 0%, #ffd6e7 0, transparent 35%),
-        radial-gradient(circle at 90% 20%, #d2f3f8 0, transparent 35%),
-        var(--bg);
+    .about-head {
+      position: relative;
+      padding: 140px 0 44px;
     }
-    .page-head h1 { font-size: clamp(2.4rem, 8vw, 3.8rem); margin-bottom: 12px; }
-    .page-head p { font-size: 1.1rem; max-width: 38rem; margin: 0; }
+    .about-head .wrap { position: relative; }
+    .about-head .blobs { overflow: visible; }
+    .about-head h1 { font-size: clamp(2.6rem, 8vw, 3.8rem); margin-bottom: 8px; }
+    .about-head p { font-size: 1.1rem; color: var(--muted); margin: 0; }
 
     .outline {
-      list-style: none; counter-reset: part;
-      padding: 0; margin: 0 0 80px;
-      display: grid; gap: 16px;
-      max-width: 800px;
+      list-style: none;
+      counter-reset: part;
+      padding: 0;
+      margin: 0 0 72px;
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     }
     .outline > li {
       counter-increment: part;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 24px;
+      border-radius: 28px;
+      padding: 24px 24px 20px;
+      box-shadow: 0 8px 28px #2e2a3b0a;
     }
     .outline h2 {
-      font-size: 1.35rem;
-      display: flex; gap: 12px; align-items: center;
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      gap: 12px;
       margin-bottom: 12px;
     }
     .outline h2::before {
       content: counter(part);
-      width: 34px; height: 34px; border-radius: 50%;
+      width: 36px; height: 36px;
+      border-radius: 50%;
       display: grid; place-items: center;
-      background: #ffe3ee; color: var(--pink);
       font-size: 1rem;
+      color: #fff;
       flex-shrink: 0;
     }
-    .outline ul { margin: 0; padding-left: 1.2em; }
+    .outline > li:nth-child(4n+1) h2::before { background: var(--peach); }
+    .outline > li:nth-child(4n+2) h2::before { background: var(--rose); }
+    .outline > li:nth-child(4n+3) h2::before { background: var(--lilac); }
+    .outline > li:nth-child(4n+4) h2::before { background: var(--sky); }
+
+    .outline ul { margin: 0; padding-left: 1.1em; }
     .outline ul li { margin-bottom: 6px; }
-    .outline ul li::marker { color: var(--cyan); }
+    .outline ul li::marker { color: var(--accent); }
     .fill {
-      background: #e2f6f9;
-      color: #05697b;
-      border-radius: 8px;
-      padding: 1px 7px;
-      font-style: italic;
+      background: #fdeef3;
+      color: #b8456d;
+      border-radius: 999px;
+      padding: 1px 9px;
+      font-size: 0.92em;
+      white-space: nowrap;
     }
 
-    /* ---------- Footer ---------- */
     footer {
-      padding: 28px 0;
+      padding: 28px 0 36px;
       text-align: center;
       font-size: 0.9rem;
       color: var(--muted);
@@ -214,7 +211,12 @@
 
     [data-panel][hidden] { display: none; }
 
+    .float { animation: float 6s ease-in-out infinite; transform-origin: center; }
+    .float.d2 { animation-delay: -2s; }
+    .float.d3 { animation-delay: -4s; }
+    @keyframes float { 50% { transform: translateY(-8px); } }
     @media (prefers-reduced-motion: reduce) {
+      .float { animation: none; }
       * { transition: none !important; }
     }
   </style>
@@ -222,68 +224,54 @@
 <body>
 
   <nav>
-    <div class="wrap">
-      <a class="logo" href="#home" aria-label="StevenZhu Games home">
-        <span class="badge-logo">SZ</span>
-        <span class="logo-text"><span class="pink">StevenZhu</span> Games</span>
-      </a>
-      <div class="tabs" role="navigation" aria-label="Main">
-        <a class="tab" href="#home" data-tab="home">Home</a>
-        <a class="tab" href="#about" data-tab="about">About</a>
+    <div class="bar">
+      <div class="inner">
+        <a class="name" href="#home">Steven Zhu</a>
+        <div class="tabs" role="navigation" aria-label="Main">
+          <a class="tab" href="#home" data-tab="home">Home</a>
+          <a class="tab" href="#about" data-tab="about">About</a>
+        </div>
       </div>
     </div>
   </nav>
 
   <!-- ================= HOME ================= -->
   <main data-panel="home">
-    <header class="hero">
+    <section class="home">
+      <div class="blobs" aria-hidden="true">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+        <div class="blob b3"></div>
+      </div>
       <div class="wrap">
         <div>
-          <p class="label">Welcome!</p>
-          <h1>Level up<br><span class="cyan">with Steven</span></h1>
-          <p class="lead muted">A home for the games I make and the things I'm learning along the way.</p>
-          <a class="btn" href="#about">About me
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-          </a>
+          <p class="hello">Hi there, I'm</p>
+          <h1>Steven Zhu</h1>
+          <p class="lead">Welcome to my little corner of the internet.</p>
         </div>
-
-        <div class="screen" aria-hidden="true">
-          <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice">
-            <defs>
-              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#cfeffd"/>
-                <stop offset="1" stop-color="#fff1f6"/>
-              </linearGradient>
-              <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#ff7aa8"/>
-                <stop offset="1" stop-color="#ffc06b"/>
-              </linearGradient>
-            </defs>
-            <rect width="320" height="200" fill="url(#sky)"/>
-            <circle cx="160" cy="100" r="44" fill="url(#sun)"/>
-            <g fill="#ffffff" opacity="0.9">
-              <ellipse cx="62" cy="52" rx="26" ry="10"/>
-              <ellipse cx="80" cy="46" rx="18" ry="10"/>
-              <ellipse cx="250" cy="40" rx="22" ry="8"/>
-              <ellipse cx="266" cy="35" rx="14" ry="8"/>
-            </g>
-            <path d="M0 140 Q 50 92 100 132 T 200 128 T 320 120 V200 H0 Z" fill="#9be3c4"/>
-            <path d="M0 160 Q 80 128 160 156 T 320 150 V200 H0 Z" fill="#5cc99a"/>
-            <circle cx="96" cy="150" r="7" fill="#f0357f"/>
-            <circle cx="236" cy="150" r="5" fill="#ffc06b"/>
+        <div class="art" aria-hidden="true">
+          <svg viewBox="0 0 300 300">
+            <circle class="float"    cx="150" cy="150" r="110" fill="#ffd9c4"/>
+            <circle class="float d2" cx="205" cy="105" r="52"  fill="#f8b6cb"/>
+            <circle class="float d3" cx="95"  cy="205" r="38"  fill="#d4c8fa"/>
+            <circle class="float"    cx="225" cy="215" r="20"  fill="#bfe5f7"/>
+            <circle class="float d2" cx="80"  cy="95"  r="12"  fill="#ffffff"/>
           </svg>
         </div>
       </div>
-    </header>
+    </section>
   </main>
 
   <!-- ================= ABOUT ================= -->
   <main data-panel="about" hidden>
-    <header class="page-head">
+    <header class="about-head">
+      <div class="blobs" aria-hidden="true">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+      </div>
       <div class="wrap">
-        <p class="label">About me</p>
-        <h1>Steven <span class="cyan">Zhu</span></h1>
-        <p class="muted">An outline of who I am.</p>
+        <h1>About me</h1>
+        <p>An outline of who I am.</p>
       </div>
     </header>
 
@@ -292,7 +280,7 @@
         <li>
           <h2>Introduction</h2>
           <ul>
-            <li>A hook that captures me <span class="fill">a favorite memory</span></li>
+            <li>A moment that captures me <span class="fill">favorite memory</span></li>
             <li>Who I am in one sentence</li>
           </ul>
         </li>
@@ -300,35 +288,35 @@
           <h2>Background</h2>
           <ul>
             <li>Where I grew up <span class="fill">city / country</span></li>
-            <li>People who influenced me most</li>
+            <li>People who shaped me</li>
           </ul>
         </li>
         <li>
           <h2>Interests</h2>
           <ul>
-            <li>What I love doing <span class="fill">coding, games, sports</span></li>
-            <li>Something I'm proud of, like this website</li>
+            <li>What I love doing <span class="fill">hobbies</span></li>
+            <li>Something I'm proud of</li>
           </ul>
         </li>
         <li>
           <h2>Values</h2>
           <ul>
-            <li>Words that describe me <span class="fill">curious, determined</span></li>
+            <li>Words that describe me <span class="fill">e.g., curious</span></li>
             <li>What matters most to me</li>
           </ul>
         </li>
         <li>
           <h2>Goals</h2>
           <ul>
-            <li>What I'm working toward now</li>
-            <li>Where I see myself in the future</li>
+            <li>What I'm working toward</li>
+            <li>Where I see myself someday</li>
           </ul>
         </li>
         <li>
           <h2>Conclusion</h2>
           <ul>
-            <li>Tie back to the hook</li>
-            <li>A closing thought about who I'm becoming</li>
+            <li>Tie back to the beginning</li>
+            <li>A closing thought</li>
           </ul>
         </li>
       </ol>
@@ -349,7 +337,7 @@
         if (t.dataset.tab === active) t.setAttribute('aria-current', 'page');
         else t.removeAttribute('aria-current');
       });
-      document.title = active === 'about' ? 'About · StevenZhu Games' : 'StevenZhu Games';
+      document.title = active === 'about' ? 'About · Steven Zhu' : 'Steven Zhu';
       window.scrollTo(0, 0);
     }
 
