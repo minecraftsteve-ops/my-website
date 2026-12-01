@@ -52,6 +52,12 @@ body{background:var(--tile);color:var(--ink);font-family:var(--body);overflow:hi
   font-size:12px;color:var(--muted);background:var(--panel);padding:4px 10px;border-radius:999px;white-space:nowrap;
   max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 @media (max-width:520px){ .hint{bottom:calc(122px + env(safe-area-inset-bottom,0px))} }
+.back{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));
+  font-family:var(--display);font-weight:600;font-size:14px;color:var(--ink);text-decoration:none;
+  background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;backdrop-filter:blur(6px)}
+.back:hover{border-color:var(--ink)}
+.back:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-width:520px){ .hud{width:min(250px,calc(100% - 120px))} }
 body{margin:0;font-size:14px}
 [hidden]{display:none!important}
 </style>
@@ -68,6 +74,7 @@ body{margin:0;font-size:14px}
     <div class="pick" id="pick" role="group" aria-label="Choose an animal"></div>
     <div class="list" id="list"></div>
   </section>
+  <a class="back" id="back" href="../../#games" hidden>← Back</a>
   <div class="hint" id="hint">Hold down to use a tool · keys 1, 2, 3 (shears or comb), arrows</div>
   <div class="tools" role="toolbar" aria-label="Tools">
     <button id="t-shower" class="shower" aria-pressed="true">Shower</button>
@@ -239,7 +246,7 @@ function makeAnimal(def){
       baseScale:m.scale.clone(), basePos:m.position.clone(), fluff:o.fluff || 0, noWet:!!o.noWet, wool:!!o.wool, grow:1});
     return m;
   };
-  def.build(add, pivot, limb, adopt);
+  def.build(add, pivot, limb, adopt, refs);
   if (def.kind === 'duck'){
     // a little pond set into the grass; the duck floats low in it
     const water = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48),
@@ -401,9 +408,9 @@ const animals = [
       const wool = Math.round(a.woolPct*100);
       if (a.eat > .5) return `Munching grass · wool ${wool}%`;
       if (wool < 98) return `Freshly shorn · wool ${wool}%`;
-      return w<.08 ? 'Maximum fluff' : w<.45 ? 'Soggy wool' : 'Shockingly skinny';
+      return w<.08 ? 'Maximum fluff' : w<.45 ? 'Damp wool' : 'Soggy, heavy wool';
     },
-    build(add, pivot, limb, adopt){
+    build(add, pivot, limb, adopt, refs){
       // a black-faced sheep modelled in Blender (models/sheep.py), embedded in models/sheep.js.
       // Every puff of wool is its own piece, so the shears can snip them off one at a time
       const hp = pivot('headPivot', SHEEP_NECK);
@@ -412,6 +419,20 @@ const animals = [
       const skin = '#2b2524', wool = '#f3efe6';
       const palette = {Skin:skin, Head:skin, Ears:skin, EarInner:'#9c6a6a', Hooves:'#5a504c',
         Eyes:'#fbf6ec', Pupils:'#120c08', Shine:'#ffffff', Nose:'#5e5250', Topknot:wool, Tail:wool, Wool:wool};
+      const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a)/(b - a))); return k*k*(3 - 2*k); };
+      // the black body twists when shaking, fading to nothing down the legs so the hooves stay planted
+      const bendable = m => {
+        const g = m.geometry, p = g.attributes.position.array, n = p.length/3, o = m.position;
+        const wb = new Float32Array(n);
+        for (let i = 0; i < n; i++){
+          const x = p[i*3] + o.x, y = p[i*3+1] + o.y, z = p[i*3+2] + o.z;
+          const inLeg = Math.abs(z) > .08 && Math.abs(Math.abs(x) - .34) < .17;
+          wb[i] = inLeg ? smooth(.22, .55, y) : 1;
+        }
+        m.userData.bend = {wb, wh:new Float32Array(n), ox:o.x, oy:o.y, oz:o.z, pupil:false, pos:p.slice(), nor:g.attributes.normal.array.slice()};
+        sheepShake.push(m);
+      };
+      const sheepShake = refs.shakeMeshes = [];
       const isHead = name => /^(Head|Ears|EarInner|Eyes|Pupils|Shine|Nose|Topknot)$/.test(name);
       const bytes = Uint8Array.from(atob(window.SHEEP_GLB), c => c.charCodeAt(0));
       new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
@@ -423,7 +444,8 @@ const animals = [
           const noWet = ['Eyes', 'Pupils', 'Shine', 'Nose', 'Hooves'].includes(name);
           if (name === 'Tail'){ m.position.set(0, 0, 0); adopt(m, hex, {parent:tail}); }
           else if (isHead(name)){ m.position.sub(hp.position); adopt(m, hex, {parent:hp, noWet, basic:name === 'Shine'}); }
-          else adopt(m, hex, isWool ? {wool:true, fluff:.5} : {noWet});
+          else if (isWool) adopt(m, hex, {wool:true, fluff:.1});   // wet wool goes flat and soggy, not away
+          else { adopt(m, hex, {noWet}); if (name === 'Skin') bendable(m); }
         }
         sheep.wool = sheep.parts.filter(p => p.wool);
       }, err => console.error('Could not load the sheep model', err));
@@ -734,6 +756,10 @@ function deformDog(meshes, t, env, cy, look){
   }
 }
 
+// how far the body is rolled at position x along it while shaking (same wave as deformDog)
+const STILL = {yaw:0, pitch:0, pdy:0, pdz:0};
+const shakeAngle = (env, x) => env ? SHAKE_BODY*env*Math.sin(t*SHAKE_SPEED - SHAKE_WAVE*(.6 - x)/1.5) : 0;
+
 // where the corgi looks: its eyes follow the cursor, and if the cursor is too far
 // to one side (or up/down) the head turns the rest of the way
 const EYE_REACH_YAW = .35, EYE_REACH_PITCH = .25;   // how far the eyes alone can look
@@ -905,7 +931,10 @@ function frame(){
     }
     const sk = a.shakeT > 0 ? a.shakeT/.9 : 0;
     // a real dog shake: starts gently, peaks, then settles (one smooth swell over the shake)
-    if (a.refs.torsoBend) deformDog(a.refs.torsoBend.userData.meshes, t, sk > 0 ? Math.sin(Math.PI * (1 - sk)) : 0, a.center.y, updateLook(a, dt));
+    const env = sk > 0 ? Math.sin(Math.PI * (1 - sk)) : 0;
+    a.shakeEnv = env;
+    if (a.refs.torsoBend) deformDog(a.refs.torsoBend.userData.meshes, t, env, a.center.y, updateLook(a, dt));
+    else if (a.refs.shakeMeshes) deformDog(a.refs.shakeMeshes, t, env, a.center.y, STILL);
     else {
       a.body.rotation.x = Math.sin(t*48) * .32 * sk;
       a.body.rotation.y = Math.sin(t*48 + 1) * .08 * sk;
@@ -929,6 +958,16 @@ function frame(){
         const k = 1 - p.fluff*w + a.poof*.18 + (a.wind ? Math.sin(t*40 + p.basePos.x*9)*.04*a.wind : 0);
         p.mesh.scale.copy(p.baseScale).multiplyScalar(k);
         p.mesh.position.copy(a.center).addScaledVector(p.basePos.clone().sub(a.center), 1 - p.fluff*w*.45);
+        if (p.wool){
+          p.mesh.position.y -= .045*w;                       // soggy wool sags
+          // ride along with the body's twist when shaking
+          const ang = a.shakeEnv ? shakeAngle(a.shakeEnv, p.basePos.x) : 0;
+          if (ang){
+            const c = Math.cos(ang), s = Math.sin(ang), yy = p.mesh.position.y - a.center.y, zz = p.mesh.position.z;
+            p.mesh.position.y = a.center.y + yy*c - zz*s; p.mesh.position.z = yy*s + zz*c;
+          }
+          p.mesh.rotation.x = ang;
+        }
       }
       if (p.wool){
         p.mesh.scale.multiplyScalar(Math.max(p.grow, .001));
@@ -975,6 +1014,9 @@ function frame(){
       const hp = a.refs.headPivot;
       hp.position.set(SHEEP_NECK[0] + a.eat*.12, SHEEP_NECK[1] - a.eat*.28, 0);
       hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0);
+      hp.rotation.x = SHAKE_HEAD * a.shakeEnv * Math.sin(t*SHAKE_SPEED + .5);   // head shakes like the dog's
+      const tl = a.refs.tail, ta = shakeAngle(a.shakeEnv, -.66), ty = .98 - a.center.y;
+      tl.position.set(-.66, a.center.y + ty*Math.cos(ta), ty*Math.sin(ta)); tl.rotation.x = ta;
       const eating = a.eat > .7;
       if (eating) for (const p of a.wool) if (p.grow < 1) p.grow = Math.min(1, p.grow + dt*.16);
       for (const b of a.grassBlades)
@@ -997,6 +1039,7 @@ function frame(){
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+if (/\/games\/fluff-island\//.test(location.pathname)) document.getElementById('back').hidden = false;
 resize();
 setTool('shower');
 requestAnimationFrame(frame);
