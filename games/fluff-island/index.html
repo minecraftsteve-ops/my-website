@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fluff Island</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap">
+<style>
+/* Layout: full-screen 3D bathroom scene, animal status card top-left, tool tray bottom-center. Single bright bathroom-tile look. */
+:root{
+  --tile:#bfe3f5; --ink:#17343c; --muted:#4d6870; --water:#2f86d0; --air:#f2a63a;
+  --panel:rgba(255,255,255,.88); --line:#b7d3d6; --track:#e2eef0; --btn:#ffffff;
+  --display:"Fredoka","Trebuchet MS",system-ui,sans-serif;
+  --body:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--tile);color:var(--ink);font-family:var(--body);overflow:hidden}
+#app{position:relative;height:100%}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.hud{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));
+  width:min(250px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:12px 14px;backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:10px}
+.hud h1{font-family:var(--display);font-weight:600;font-size:20px;margin:0;letter-spacing:.2px}
+.hud p{margin:0;font-size:12px;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:9px}
+.pick{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.pick button{font:inherit;font-weight:700;font-size:12px;padding:6px 0;border-radius:8px;border:1px solid var(--line);
+  background:var(--btn);color:var(--ink);cursor:pointer}
+.pick button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.pick button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:baseline}
+.name{font-weight:800;font-size:14px}
+.pct{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.bar{grid-column:1/-1;height:6px;background:var(--track);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--water);transition:width .15s linear}
+.mood{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.tools{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-wrap:wrap;justify-content:center;gap:8px;background:var(--panel);padding:8px;border-radius:16px;
+  border:1px solid var(--line);max-width:calc(100% - 32px);backdrop-filter:blur(6px)}
+.tools button{font:inherit;font-weight:800;font-size:14px;border:1px solid var(--line);background:var(--btn);color:var(--ink);
+  padding:9px 14px;border-radius:11px;cursor:pointer}
+.tools button:hover{border-color:var(--ink)}
+.tools button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tools .shower[aria-pressed="true"]{background:var(--water);border-color:var(--water);color:#fff}
+.tools .fan[aria-pressed="true"]{background:var(--air);border-color:var(--air);color:#3a2300}
+.tools .shears[aria-pressed="true"]{background:#7d4fc4;border-color:#7d4fc4;color:#fff}
+.tools .comb[aria-pressed="true"]{background:#d4618a;border-color:#d4618a;color:#fff}
+.tools .sep{width:1px;background:var(--line);margin:4px 2px}
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));
+  font-size:12px;color:var(--muted);background:var(--panel);padding:4px 10px;border-radius:999px;white-space:nowrap;
+  max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+@media (max-width:520px){ .hint{bottom:calc(122px + env(safe-area-inset-bottom,0px))} }
+body{margin:0;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <canvas id="c" aria-label="3D platform with one animal"></canvas>
+  <section class="hud" aria-live="polite">
+    <div>
+      <h1>Fluff Island</h1>
+      <p>Shower them, dry them, shear the sheep.</p>
+    </div>
+    <div class="pick" id="pick" role="group" aria-label="Choose an animal"></div>
+    <div class="list" id="list"></div>
+  </section>
+  <div class="hint" id="hint">Hold down to use a tool · keys 1, 2, 3 (shears or comb), arrows</div>
+  <div class="tools" role="toolbar" aria-label="Tools">
+    <button id="t-shower" class="shower" aria-pressed="true">Shower</button>
+    <button id="t-fan" class="fan" aria-pressed="false">Fan</button>
+    <button id="t-shears" class="shears" aria-pressed="false" hidden>Shears</button>
+    <button id="t-comb" class="comb" aria-pressed="false" hidden>Comb</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button id="rot-l" aria-label="Turn platform left">◀ Turn</button>
+    <button id="rot-r" aria-label="Turn platform right">Turn ▶</button>
+    <button id="reset">Reset</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="models/corgi.js"></script>
+<script src="models/sheep.js"></script>
+<script>
+(() => {
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#bfe3f5');
+scene.fog = new THREE.Fog('#bfe3f5', 35, 110);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+
+function resize(){
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const portrait = w < h;
+  camera.position.set(0, portrait ? 6 : 4.2, portrait ? 15.5 : 11);
+  camera.lookAt(0, portrait ? 0.8 : 1.2, 0);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+// ---------- lights ----------
+scene.add(new THREE.HemisphereLight('#ffffff', '#9cc3c7', 0.75));
+const sun = new THREE.DirectionalLight('#fffaf0', 0.85);
+sun.position.set(5, 10, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, {left:-6, right:6, top:6, bottom:-6, near:1, far:30});
+scene.add(sun);
+
+// ---------- floating grass island ----------
+const std = (color, o = {}) => new THREE.MeshStandardMaterial(Object.assign({color, roughness:.9}, o));
+const platform = new THREE.Group(); scene.add(platform);
+const grass = new THREE.Mesh(new THREE.CylinderGeometry(4, 3.85, 0.4, 40), std('#6dbb4a'));
+grass.position.y = -0.2; grass.receiveShadow = true; platform.add(grass);
+const soil = new THREE.Mesh(new THREE.ConeGeometry(3.85, 3.4, 11), std('#8a5a35', {flatShading:true}));
+soil.rotation.x = Math.PI; soil.position.y = -0.4 - 1.7; soil.castShadow = true; platform.add(soil);
+const rockMat = std('#9a8f84', {flatShading:true});
+for (let i = 0; i < 7; i++){
+  const th = i/7*Math.PI*2 + .3, rr = 2.4 + (i%3)*.4, y = -1 - (i%3)*.6;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.35 + (i%2)*.2), rockMat);
+  rock.position.set(Math.cos(th)*rr*(1 + y/4), y, Math.sin(th)*rr*(1 + y/4)); platform.add(rock);
+}
+const tuftMat = std('#4f9d36'), flowerCols = ['#fff6a8', '#ffffff', '#f7a3c0'];
+for (let i = 0; i < 40; i++){
+  const th = Math.random()*Math.PI*2, rr = 2.3 + Math.random()*1.5;
+  const tuft = new THREE.Mesh(new THREE.ConeGeometry(.07, .3, 5), tuftMat);
+  tuft.position.set(Math.cos(th)*rr, .12, Math.sin(th)*rr); tuft.rotation.z = (Math.random()-.5)*.5; platform.add(tuft);
+  if (i % 4 === 0){
+    const f = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), std(flowerCols[i % 3]));
+    f.position.set(Math.cos(th+.1)*rr, .08, Math.sin(th+.1)*rr); platform.add(f);
+  }
+}
+let platformTarget = 0;
+
+// ---------- farm far below and behind ----------
+const farm = new THREE.Group(); farm.position.y = -9; scene.add(farm);
+const field = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), std('#86c25a'));
+field.rotation.x = -Math.PI/2; farm.add(field);
+const hillMat = std('#79b84f');
+for (const [x, z, r] of [[-40,-70,22], [-5,-80,28], [35,-72,24], [70,-60,20], [-75,-55,20]]){
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12), hillMat);
+  hill.scale.y = .35; hill.position.set(x, 0, z); farm.add(hill);
+}
+for (let i = 0; i < 6; i++){ // crop rows
+  const row = new THREE.Mesh(new THREE.BoxGeometry(14, .3, .9), std(i % 2 ? '#c9a24a' : '#a98a3c'));
+  row.position.set(16, .15, -22 - i*1.8); farm.add(row);
+}
+const barn = new THREE.Group(); barn.position.set(-9, 0, -28); barn.rotation.y = .35; farm.add(barn);
+const barnBody = new THREE.Mesh(new THREE.BoxGeometry(7, 4.5, 5.5), std('#b8382c')); barnBody.position.y = 2.25; barn.add(barnBody);
+const roofShape = new THREE.Shape(); roofShape.moveTo(-3.9, 0); roofShape.lineTo(0, 2.6); roofShape.lineTo(3.9, 0); roofShape.lineTo(-3.9, 0);
+const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, {depth:6, bevelEnabled:false}), std('#5a3a2e'));
+roof.position.set(0, 4.5, -3); barn.add(roof);
+const door = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3), std('#f2ece0')); door.position.set(0, 1.5, 2.76); barn.add(door);
+const doorX = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.7), std('#b8382c')); doorX.position.set(0, 1.5, 2.77); barn.add(doorX);
+const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 7, 24), std('#d8d4cc', {roughness:.5}));
+silo.position.set(-3.5, 3.5, -31); farm.add(silo);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 12, 0, Math.PI*2, 0, Math.PI/2), std('#8a9aa2', {roughness:.4}));
+dome.position.set(-3.5, 7, -31); farm.add(dome);
+const house = new THREE.Group(); house.position.set(8, 0, -34); house.rotation.y = -.3; farm.add(house);
+const hBody = new THREE.Mesh(new THREE.BoxGeometry(4.5, 3, 3.5), std('#f1e6cf')); hBody.position.y = 1.5; house.add(hBody);
+const hRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2, 4), std('#3f5a6b')); hRoof.position.y = 4; hRoof.rotation.y = Math.PI/4; house.add(hRoof);
+const fenceMat = std('#e9dcc2');
+for (let i = 0; i < 18; i++){
+  const post = new THREE.Mesh(new THREE.BoxGeometry(.25, 1.2, .25), fenceMat); post.position.set(-16 + i*2, .6, -18); farm.add(post);
+}
+for (const y of [.5, 1]){
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(34, .15, .12), fenceMat); rail.position.set(1, y, -18); farm.add(rail);
+}
+const trunkMat = std('#7a5234'), leafMat = std('#3f8f3a', {flatShading:true});
+for (const [x, z, s] of [[-20,-24,1.2], [-17,-33,1], [22,-36,1.3], [27,-27,1], [3,-42,1.1], [-26,-40,1.3]]){
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.3*s, .4*s, 2*s, 8), trunkMat); trunk.position.set(x, s, z); farm.add(trunk);
+  const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6*s, 0), leafMat); crown.position.set(x, 2.8*s, z); farm.add(crown);
+}
+const cloudMat = std('#ffffff', {roughness:1});
+for (const [x, y, z] of [[-14, 6, -30], [12, 8, -40], [26, 4, -22]]){
+  const cloud = new THREE.Group(); cloud.position.set(x, y, z); scene.add(cloud);
+  for (const [dx, dy, r] of [[0,0,1.6], [1.6,-.3,1.2], [-1.6,-.3,1.2], [.6,.7,1.1]]){
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), cloudMat); puff.position.set(dx, dy, 0); cloud.add(puff);
+  }
+}
+
+// ---------- animals (built from simple shapes) ----------
+const S = r => new THREE.SphereGeometry(r, 22, 16);
+const Cyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 14);
+const Cone = (r, h) => new THREE.ConeGeometry(r, h, 14);
+
+const SC = 1.5; // the one animal on stage is drawn bigger
+// three flat bands of light for cartoon shading
+const TOON = new THREE.DataTexture(new Uint8Array([150,150,150, 215,215,215, 255,255,255]), 3, 1, THREE.RGBFormat);
+TOON.minFilter = TOON.magFilter = THREE.NearestFilter; TOON.generateMipmaps = false; TOON.needsUpdate = true;
+function makeAnimal(def){
+  const g = new THREE.Group();            // stays still: holds the puddle and grass
+  const body = new THREE.Group();          // shakes: pivots around the body's middle
+  body.position.y = def.center[1]; g.add(body);
+  const inner = new THREE.Group(); inner.position.y = -def.center[1]; body.add(inner);
+  const parts = [];
+  const refs = {};
+  const add = (geo, hex, pos, o = {}) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:hex, roughness:.85}));
+    m.position.set(...pos);
+    if (o.scale) m.scale.set(...o.scale);
+    if (o.rot) m.rotation.set(...o.rot);
+    m.castShadow = true;
+    (o.parent || inner).add(m);
+    const baseC = new THREE.Color(hex);
+    parts.push({mesh:m, base:baseC, wet:baseC.clone().multiplyScalar(def.darken ?? 0.55),
+      baseScale:m.scale.clone(), basePos:m.position.clone(), fluff:o.fluff || 0, noWet:!!o.noWet,
+      wool:!!o.wool, grow:1});
+    if (o.ref) refs[o.ref] = m;
+    return m;
+  };
+  const pivot = (name, pos) => { const p = new THREE.Group(); p.position.set(...pos); inner.add(p); refs[name] = p; return p; };
+  // a tapered bone-like segment from point a to point b (used for legs, necks, tails)
+  const limb = (a, b, r1, r2, hex, o = {}) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+    const dir = B.clone().sub(A), len = dir.length();
+    const m = add(new THREE.CylinderGeometry(r2, r1, len, 14), hex, A.clone().add(B).multiplyScalar(.5).toArray(), o);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return m;
+  };
+  // add a mesh that was modelled elsewhere (Blender), with flat cartoon shading
+  const adopt = (m, hex, o = {}) => {
+    const baseC = new THREE.Color(hex);
+    m.material = o.basic ? new THREE.MeshBasicMaterial({color:baseC}) : new THREE.MeshToonMaterial({color:baseC, gradientMap:TOON});
+    m.castShadow = true;
+    (o.parent || inner).add(m);
+    parts.push({mesh:m, base:baseC, wet:baseC.clone().multiplyScalar(def.darken ?? 0.55),
+      baseScale:m.scale.clone(), basePos:m.position.clone(), fluff:o.fluff || 0, noWet:!!o.noWet, wool:!!o.wool, grow:1});
+    return m;
+  };
+  def.build(add, pivot, limb, adopt);
+  if (def.kind === 'duck'){
+    // a little pond set into the grass; the duck floats low in it
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1.15, 48),
+      new THREE.MeshStandardMaterial({color:'#4f9fd8', roughness:.12, metalness:.1}));
+    water.rotation.x = -Math.PI/2; water.position.y = .015; water.receiveShadow = true; g.add(water);
+    const shallows = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.15, 48),
+      new THREE.MeshStandardMaterial({color:'#7cc0e6', roughness:.2}));
+    shallows.rotation.x = -Math.PI/2; shallows.position.y = .017; g.add(shallows);
+    const stoneMat = new THREE.MeshStandardMaterial({color:'#9a948c', roughness:.9, flatShading:true});
+    for (let i = 0; i < 16; i++){
+      const th = i/16*Math.PI*2, s = .1 + (i%3)*.03;
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(s), stoneMat);
+      stone.position.set(Math.cos(th)*1.22, s*.4, Math.sin(th)*1.22); stone.castShadow = true; g.add(stone);
+    }
+    refs.ripples = [0, 1, 2].map(() => {
+      const r = new THREE.Mesh(new THREE.RingGeometry(.95, 1, 48),
+        new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:0, depthWrite:false}));
+      r.rotation.x = -Math.PI/2; r.position.y = .02; g.add(r);
+      return r;
+    });
+    body.position.y = def.center[1] - .25;
+  }
+  let grassBlades = [];
+  if (def.kind === 'sheep'){
+    const gm = new THREE.MeshStandardMaterial({color:'#4f9d36', roughness:.9});
+    for (let i = 0; i < 9; i++){
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(.05, .4, 5).translate(0, .2, 0), gm);
+      blade.position.set(1.05 + (i%3)*.12, 0, -.2 + Math.floor(i/3)*.2);
+      blade.rotation.z = (Math.random()-.5)*.4; blade.castShadow = true;
+      g.add(blade); grassBlades.push(blade);
+    }
+  }
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(def.r * 1.5, 32),
+    new THREE.MeshBasicMaterial({color:'#5aa7e0', transparent:true, opacity:0, depthWrite:false}));
+  puddle.rotation.x = -Math.PI/2; puddle.position.y = 0.012; g.add(puddle);
+  g.position.set(0, 0, 0); g.rotation.y = def.face; g.scale.setScalar(SC); g.visible = false;
+  platform.add(g);
+  return Object.assign({g, body, parts, refs, puddle, grassBlades, wool:parts.filter(p => p.wool),
+    tufts:parts.filter(p => p.mesh.userData.messyQ), lastComb:-10, combPt:null, neat:0, combing:false,
+    wet:def.startWet, hits:0, wind:0, shakeT:0, poof:0, eat:0, lastCut:-10, woolPct:1,
+    world:new THREE.Vector3()}, def, {r:def.r*SC, h:def.h*SC, center:new THREE.Vector3(...def.center)});
+}
+
+const SHEEP_NECK = [.50, .98, 0];   // where the sheep's head pivots when it bends down to eat
+let sheep;
+const animals = [
+  makeAnimal({name:'Biscuit', kind:'dog', pos:[-2.1,0,-0.9], face:-Math.PI/2 + 0.75, r:.75, h:1.75, center:[0,.6,0], waterproof:0, canShake:true, startWet:.4,
+    mood:w => w<.08 ? 'Fluffy and happy' : w<.45 ? 'A bit damp' : 'Soaked, about to shake',
+    build(add, pivot, limb, adopt){
+      // a corgi modelled in Blender (models/corgi.py), embedded in models/corgi.js
+      const tail = pivot('tail', [-.80, .62, 0]);
+      const bend = pivot('torsoBend', [0, 0, 0]); bend.userData.meshes = [];   // meshes that twist when shaking
+      if (!window.CORGI_GLB || !THREE.GLTFLoader) return;
+      // how much each point belongs to the torso: 1 on the body, fading to 0 on the head and down the legs
+      const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a)/(b - a))); return k*k*(3 - 2*k); };
+      // [body weight, head weight] for a point. The head is its own piece and turns as one solid
+      // block; the body twists fully and fades to nothing down the legs so the paws stay planted
+      const isHead = name => /^(Head|Ear|Eyes|Pupils|Shine|Nose)/.test(name);
+      const shakeWeights = (x, y, z, head) => {
+        if (head) return [0, 1];
+        const inLeg = Math.abs(z) > .1 && (Math.abs(x - .44) < .24 || Math.abs(x + .6) < .27);
+        return [inLeg ? smooth(.16, .42, y) : 1, 0];
+      };
+      const makeBendable = m => {
+        const head = isHead(m.name);
+        const g = m.geometry, p = g.attributes.position.array, n = p.length/3, o = m.position;
+        const wb = new Float32Array(n), wh = new Float32Array(n);
+        for (let i = 0; i < n; i++){
+          [wb[i], wh[i]] = shakeWeights(p[i*3] + o.x, p[i*3+1] + o.y, p[i*3+2] + o.z, head);
+        }
+        m.userData.bend = {wb, wh, ox:o.x, oy:o.y, oz:o.z, pupil:/^(Pupils|Shine)/.test(m.name), pos:p.slice(), nor:g.attributes.normal.array.slice()};
+        bend.userData.meshes.push(m);
+      };
+      const palette = {Fur:'#e48a3a', White:'#fbf6ec', HeadFur:'#e48a3a', HeadWhite:'#fbf6ec', EarFur:'#e48a3a', EarInner:'#f3b9a3', Eyes:'#3b2416',
+        Pupils:'#120c08', Shine:'#ffffff', Nose:'#1a1412', Tail:'#e48a3a'};
+      const bytes = Uint8Array.from(atob(window.CORGI_GLB), c => c.charCodeAt(0));
+      new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
+        const meshes = [];
+        gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+        for (const m of meshes){
+          const name = m.name.split(/[._]/)[0];
+          const hex = palette[name] || '#' + m.material.color.clone().convertLinearToSRGB().getHexString();
+          if (name === 'Tail'){ m.position.set(0, 0, 0); adopt(m, hex, {parent:tail}); }
+          else adopt(m, hex, {noWet:['Eyes','Pupils','Shine','Nose'].includes(name), basic:name === 'Shine'});
+          if (name !== 'Tail') makeBendable(m);
+        }
+      }, err => console.error('Could not load the corgi model', err));
+    }}),
+  makeAnimal({name:'Pepper', kind:'cat', pos:[1.9,0,-1.3], face:-Math.PI/2 - 0.6, r:.55, h:1.45, center:[0,.7,0], waterproof:0, canShake:true, startWet:0,
+    mood:(w, a) => {
+      if (w >= .08) return w<.4 ? 'Suspicious' : 'Absolutely furious';
+      const neat = Math.round(a.neat*100);
+      if (a.combing) return `Purring loudly · fur ${neat}% neat`;
+      if (a.neat > .85) return 'Silky smooth and proud';
+      if (a.neat < .3) return 'Scruffy, needs a comb';
+      return `Purring · fur ${neat}% neat`;
+    },
+    build(add, pivot, limb){
+      const fur='#8a8f99', light='#cdd0d6';
+      // slim, long torso
+      add(S(.34), fur, [.28,.74,0], {scale:[1.1,1,.88], fluff:.3});
+      add(S(.34), fur, [-.08,.7,0], {scale:[1.55,.85,.8], fluff:.32});
+      add(S(.3), fur, [-.45,.72,0], {scale:[1.1,.95,.9], fluff:.3});
+      add(S(.26), light, [.05,.56,0], {scale:[1.6,.6,.8], fluff:.25});
+      // scruffy tufts that stick out every which way until they're combed flat
+      const UP = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < 24; i++){
+        const x = -.55 + (i % 6)*.19 + (Math.random()-.5)*.06;
+        const ang = -.35 + Math.floor(i/6)*.9 + (Math.random()-.5)*.3;
+        const n = new THREE.Vector3(0, Math.sin(ang), Math.cos(ang));
+        const m = add(Cone(.05,.17), fur, [x, .71 + n.y*(x > .15 ? .32 : .28), n.z*.26]);
+        const messy = n.clone().add(new THREE.Vector3((Math.random()-.5)*1.2, (Math.random()-.5)*.6, (Math.random()-.5)*.6)).normalize();
+        const smooth = new THREE.Vector3(-1, n.y*.04, n.z*.04).normalize();   // lies flat back along the body
+        m.userData = {messyQ:new THREE.Quaternion().setFromUnitVectors(UP, messy),
+          smoothQ:new THREE.Quaternion().setFromUnitVectors(UP, smooth), mess:1, baseScale:m.scale.clone()};
+      }
+      // neck and head
+      limb([.38,.85,0], [.56,1.05,0], .16, .13, fur);
+      add(S(.3), fur, [.64,1.13,0], {scale:[1,.92,1], fluff:.15});
+      add(S(.13), light, [.88,1.05,0], {scale:[.9,.7,1.15]});
+      add(S(.035), '#e58a9a', [.99,1.1,0], {noWet:true});
+      for (const z of [-.12,.12]) add(S(.055), '#3d9a42', [.87,1.2,z], {noWet:true});
+      for (const z of [-.15,.15]) add(Cone(.11,.24), fur, [.6,1.42,z], {rot:[z>0?.3:-.3,0,0], ref:z>0?'earR':'earL'});
+      // legs with shoulders, elbows, knees and hocks
+      for (const z of [-.15,.15]){
+        add(S(.12), fur, [.3,.6,z], {scale:[1,1.2,.8]});
+        limb([.3,.6,z], [.33,.33,z], .08, .07, fur); add(S(.07), fur, [.33,.33,z]);
+        limb([.33,.33,z], [.35,.06,z], .07, .06, fur);
+        add(S(.075), light, [.38,.05,z], {scale:[1.4,.6,1]});
+        add(S(.17), fur, [-.48,.6,z], {scale:[1.2,1.3,.75]});
+        limb([-.48,.6,z], [-.36,.36,z], .1, .075, fur); add(S(.075), fur, [-.36,.36,z]);
+        limb([-.36,.36,z], [-.55,.2,z], .07, .06, fur); add(S(.06), fur, [-.55,.2,z]);
+        limb([-.55,.2,z], [-.5,.06,z], .06, .06, fur);
+        add(S(.075), light, [-.46,.05,z], {scale:[1.4,.6,1]});
+      }
+      const tp = pivot('tail', [-.72,.82,0]); tp.rotation.z = .45;
+      limb([0,0,0], [0,.5,0], .055, .045, fur, {parent:tp});
+      add(S(.045), fur, [0,.5,0], {parent:tp});
+      limb([0,.5,0], [-.12,.85,0], .045, .035, fur, {parent:tp});
+    }}),
+  makeAnimal({name:'Pond', kind:'duck', pos:[-1.2,0,1.8], face:-Math.PI/2 + 0.2, r:.55, h:1.3, center:[0,.55,0], waterproof:.6, darken:.82, canShake:false, startWet:.3,
+    mood:w => w<.15 ? 'Wants a splash' : w<.6 ? 'Quacking happily' : 'Living its best life',
+    build(add){
+      const y='#f6c945';
+      add(S(.42), y, [0,.55,0], {scale:[1.3,.85,.95]});
+      add(S(.15), y, [-.56,.76,0], {scale:[1.2,.6,.8]});
+      add(Cyl(.14,.18,.35), y, [.4,.82,0]);
+      add(S(.28), y, [.45,1.07,0]);
+      add(S(.13), '#f08a24', [.76,1.02,0], {scale:[1.6,.45,.9], noWet:true});
+      for (const z of [-.16,.16]) add(S(.045), '#1b1b1b', [.63,1.16,z], {noWet:true});
+      for (const z of [-.38,.38]) add(S(.25), '#e8b42c', [-.02,.62,z], {scale:[1.3,.6,.35]});
+      for (const z of [-.15,.15]){
+        add(Cyl(.03,.03,.25), '#f08a24', [.05,.15,z], {noWet:true});
+        add(new THREE.BoxGeometry(.26,.04,.18), '#f08a24', [.12,.02,z], {noWet:true});
+      }
+    }}),
+  makeAnimal({name:'Cloud', kind:'sheep', pos:[1.6,0,1.5], face:-Math.PI/2 - 0.6, r:.7, h:1.55, center:[0,.85,0], waterproof:0, darken:.72, canShake:true, startWet:.1,
+    mood:(w, a) => {
+      const wool = Math.round(a.woolPct*100);
+      if (a.eat > .5) return `Munching grass · wool ${wool}%`;
+      if (wool < 98) return `Freshly shorn · wool ${wool}%`;
+      return w<.08 ? 'Maximum fluff' : w<.45 ? 'Soggy wool' : 'Shockingly skinny';
+    },
+    build(add, pivot, limb, adopt){
+      // a black-faced sheep modelled in Blender (models/sheep.py), embedded in models/sheep.js.
+      // Every puff of wool is its own piece, so the shears can snip them off one at a time
+      const hp = pivot('headPivot', SHEEP_NECK);
+      const tail = pivot('tail', [-.66, .98, 0]);
+      if (!window.SHEEP_GLB || !THREE.GLTFLoader) return;
+      const skin = '#2b2524', wool = '#f3efe6';
+      const palette = {Skin:skin, Head:skin, Ears:skin, Lids:skin, EarInner:'#9c6a6a', Hooves:'#5a504c',
+        Eyes:'#fbf6ec', Pupils:'#120c08', Shine:'#ffffff', Nose:'#5e5250', Topknot:wool, Tail:wool, Wool:wool};
+      const isHead = name => /^(Head|Ears|EarInner|Eyes|Pupils|Shine|Lids|Nose|Topknot)$/.test(name);
+      const bytes = Uint8Array.from(atob(window.SHEEP_GLB), c => c.charCodeAt(0));
+      new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
+        const meshes = [];
+        gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+        for (const m of meshes){
+          const name = m.name.split(/[._]/)[0], isWool = /^Wool\d/.test(name);
+          const hex = palette[isWool ? 'Wool' : name] || '#' + m.material.color.clone().convertLinearToSRGB().getHexString();
+          const noWet = ['Eyes', 'Pupils', 'Shine', 'Nose', 'Hooves'].includes(name);
+          if (name === 'Tail'){ m.position.set(0, 0, 0); adopt(m, hex, {parent:tail}); }
+          else if (isHead(name)){ m.position.sub(hp.position); adopt(m, hex, {parent:hp, noWet, basic:name === 'Shine'}); }
+          else adopt(m, hex, isWool ? {wool:true, fluff:.5} : {noWet});
+        }
+        sheep.wool = sheep.parts.filter(p => p.wool);
+      }, err => console.error('Could not load the sheep model', err));
+    }}),
+];
+
+sheep = animals.find(a => a.kind === 'sheep');
+let cur = animals[0];
+const shown = [cur];
+cur.g.visible = true;
+
+// ---------- particles ----------
+function makePool(n, color, size, opacity){
+  const pos = new Float32Array(n*3), vel = new Float32Array(n*3), life = new Float32Array(n);
+  for (let i = 0; i < n; i++) pos[i*3+1] = -100;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({color, size, transparent:true, opacity, depthWrite:false}));
+  pts.frustumCulled = false; scene.add(pts);
+  let head = 0;
+  return {pos, vel, life, geo, n,
+    spawn(x,y,z,vx,vy,vz,l){ const i = head; head = (head+1) % n; const k = i*3;
+      pos[k]=x; pos[k+1]=y; pos[k+2]=z; vel[k]=vx; vel[k+1]=vy; vel[k+2]=vz; life[i]=l; }};
+}
+const water = makePool(1400, '#2f86d0', .085, .85);
+const drips = makePool(700, '#3f95da', .07, .8);
+const air = makePool(400, '#f6b24e', .07, .75);
+
+function stepPool(p, dt, gravity, onMove){
+  const {pos, vel, life, n} = p;
+  for (let i = 0; i < n; i++){
+    if (life[i] <= 0) continue;
+    life[i] -= dt; const k = i*3;
+    vel[k+1] -= gravity*dt;
+    if (onMove) onMove(k, dt);
+    pos[k] += vel[k]*dt; pos[k+1] += vel[k+1]*dt; pos[k+2] += vel[k+2]*dt;
+    const x = pos[k], y = pos[k+1], z = pos[k+2];
+    const floorY = (x*x + z*z < 16) ? 0 : -9;
+    let dead = life[i] <= 0 || y < floorY;
+    if (!dead && p.hit) dead = p.hit(x, y, z);
+    if (dead){
+      if (p === water && y < floorY && Math.random() < .25)
+        drips.spawn(x, floorY+.02, z, (Math.random()-.5)*1.4, .8+Math.random()*.8, (Math.random()-.5)*1.4, .35);
+      life[i] = 0; pos[k+1] = -100;
+    }
+  }
+  p.geo.attributes.position.needsUpdate = true;
+}
+water.hit = (x, y, z) => {
+  for (const a of shown){
+    const dx = x - a.world.x, dz = z - a.world.z;
+    if (y < a.h && y > 0 && dx*dx + dz*dz < a.r*a.r){
+      a.hits++;
+      if (Math.random() < .15) drips.spawn(x, y, z, dx*2, .6, dz*2, .4);
+      return true;
+    }
+  }
+  return false;
+};
+
+// ---------- tools ----------
+const chrome = new THREE.MeshStandardMaterial({color:'#c9d6da', metalness:.85, roughness:.25});
+const shower = new THREE.Group();
+const sHead = new THREE.Mesh(new THREE.CylinderGeometry(.48, .36, .16, 32), chrome); shower.add(sHead);
+const sFace = new THREE.Mesh(new THREE.CircleGeometry(.4, 32), new THREE.MeshStandardMaterial({color:'#6f8a90', metalness:.4, roughness:.5}));
+sFace.rotation.x = Math.PI/2; sFace.position.y = -.081; shower.add(sFace);
+const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 8, 12), chrome); sPipe.position.y = 4.05; shower.add(sPipe);
+shower.traverse(o => o.castShadow = true);
+scene.add(shower);
+
+const fan = new THREE.Group();
+const fanBody = new THREE.Group(); fan.add(fanBody);
+const fanMat = new THREE.MeshStandardMaterial({color:'#f2a63a', roughness:.5});
+const ring = new THREE.Mesh(new THREE.TorusGeometry(.55, .06, 12, 40), fanMat); fanBody.add(ring);
+const hub = new THREE.Mesh(S(.14), fanMat); fanBody.add(hub);
+const blades = new THREE.Group(); fanBody.add(blades);
+for (let i = 0; i < 4; i++){
+  const b = new THREE.Mesh(new THREE.BoxGeometry(.18, .5, .02), new THREE.MeshStandardMaterial({color:'#ffffff', roughness:.4}));
+  const piv = new THREE.Group(); piv.rotation.z = i*Math.PI/2; b.position.y = .28; b.rotation.y = .4; piv.add(b); blades.add(piv);
+}
+const handle = new THREE.Mesh(Cyl(.07,.08,.9), fanMat); handle.position.y = -1.0; fanBody.add(handle);
+fan.traverse(o => o.castShadow = true);
+scene.add(fan);
+
+// shears: two blades that snip open and closed
+const shears = new THREE.Group();
+const steel = new THREE.MeshStandardMaterial({color:'#d7dde0', metalness:.9, roughness:.2});
+const grip = new THREE.MeshStandardMaterial({color:'#7d4fc4', roughness:.5});
+const bladeA = new THREE.Group(), bladeB = new THREE.Group();
+for (const [bl, s] of [[bladeA, 1], [bladeB, -1]]){
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(.75, .07, .02), steel); edge.position.set(.38, 0, s*.012); bl.add(edge);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(.035, .12, 4), steel); tip.rotation.z = -Math.PI/2; tip.position.set(.8, 0, s*.012); bl.add(tip);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 8, 20), grip); ring.position.set(-.24, s*.1, s*.012); bl.add(ring);
+  shears.add(bl);
+}
+const shearPin = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .08, 12), steel); shearPin.rotation.x = Math.PI/2; shears.add(shearPin);
+shears.traverse(o => o.castShadow = true);
+shears.visible = false; scene.add(shears);
+
+// comb: a pink comb with a row of teeth
+const comb = new THREE.Group();
+const combMat = new THREE.MeshStandardMaterial({color:'#e2739a', roughness:.45});
+const combSpine = new THREE.Mesh(new THREE.BoxGeometry(.8, .12, .05), combMat); combSpine.position.y = .1; comb.add(combSpine);
+for (let i = 0; i < 14; i++){
+  const tooth = new THREE.Mesh(new THREE.BoxGeometry(.025, .2, .035), combMat);
+  tooth.position.set(-.36 + i*.055, -.05, 0); comb.add(tooth);
+}
+comb.traverse(o => o.castShadow = true);
+comb.visible = false; scene.add(comb);
+
+// falling wool clumps
+const clumps = [];
+const clumpGeo = new THREE.SphereGeometry(1, 12, 10);
+function spawnClump(pos, color, from, size = 1){
+  const m = new THREE.MeshStandardMaterial({color, roughness:1, transparent:true, opacity:1});
+  const grp = new THREE.Group();
+  for (let i = 0; i < 4; i++){
+    const puff = new THREE.Mesh(clumpGeo, m);
+    puff.scale.setScalar((.13 + Math.random()*.07) * size);
+    puff.position.set((Math.random()-.5)*.22*size, (Math.random()-.5)*.14*size, (Math.random()-.5)*.22*size);
+    puff.castShadow = true; grp.add(puff);
+  }
+  grp.position.copy(pos); scene.add(grp);
+  const out = new THREE.Vector3(pos.x - from.x, 0, pos.z - from.z).normalize();
+  clumps.push({g:grp, m, age:0, r:.2*size,
+    v:new THREE.Vector3(out.x*1.6 + (Math.random()-.5)*.6, .8 + Math.random()*.8, out.z*1.6 + (Math.random()-.5)*.6),
+    w:new THREE.Vector3((Math.random()-.5)*6, (Math.random()-.5)*6, (Math.random()-.5)*6)});
+}
+function stepClumps(dt, blowing){
+  for (let i = clumps.length - 1; i >= 0; i--){
+    const c = clumps[i], p = c.g.position;
+    c.age += dt;
+    c.v.y -= 9.8 * dt;
+    c.v.multiplyScalar(1 - Math.min(1, 1.6*dt));            // wool is light: lots of air drag
+    if (blowing){ const s = fanStrength(p.x, p.z); if (s && p.y < 3){ c.v.x += fanDir.x*12*s*dt; c.v.z += fanDir.z*12*s*dt; } }
+    p.addScaledVector(c.v, dt);
+    c.g.rotation.x += c.w.x*dt; c.g.rotation.y += c.w.y*dt; c.g.rotation.z += c.w.z*dt;
+    // roll off the sheep's back instead of falling through it
+    const sh = cur.kind === 'sheep' ? cur : null;
+    if (sh){
+      const dx = p.x - sh.world.x, dz = p.z - sh.world.z, d = Math.hypot(dx, dz), rr = .6*SC;
+      if (d < rr && p.y < 1.25*SC && p.y > .2){
+        const nx = dx/(d || 1), nz = dz/(d || 1);
+        p.x = sh.world.x + nx*rr; p.z = sh.world.z + nz*rr;
+        const vn = c.v.x*nx + c.v.z*nz; if (vn < 0){ c.v.x -= vn*nx; c.v.z -= vn*nz; }
+      }
+    }
+    const onIsland = p.x*p.x + p.z*p.z < 15.5;
+    const ground = (onIsland ? 0 : -9) + c.r*.6;
+    if (p.y < ground){
+      p.y = ground;
+      if (c.v.y < 0) c.v.y = -c.v.y*.25;                    // small soft bounce
+      const f = Math.max(0, 1 - 6*dt);                      // friction on the grass
+      c.v.x *= f; c.v.z *= f; c.w.multiplyScalar(f);
+    }
+    if (c.age > 4) c.m.opacity = Math.max(0, 5 - c.age);
+    if (c.age > 5){ scene.remove(c.g); c.m.dispose(); clumps.splice(i, 1); }
+  }
+}
+
+const marker = new THREE.Mesh(new THREE.RingGeometry(.42, .5, 40), new THREE.MeshBasicMaterial({color:'#2f86d0', transparent:true, opacity:.7, depthWrite:false}));
+marker.rotation.x = -Math.PI/2; scene.add(marker);
+
+// ---------- input ----------
+let tool = 'shower', spraying = false, keySpray = false, pointerSeen = false;
+const target = new THREE.Vector3(0, 0, 0);
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+function aim(e){
+  pointerSeen = true;
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left)/r.width)*2 - 1, -((e.clientY - r.top)/r.height)*2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3();
+  if (ray.ray.intersectPlane(plane, p)){
+    const d = Math.hypot(p.x, p.z);
+    if (d > 4.6) p.multiplyScalar(4.6/d);
+    target.set(p.x, 0, p.z);
+  }
+}
+canvas.addEventListener('pointermove', aim);
+canvas.addEventListener('pointerdown', e => { aim(e); spraying = true; canvas.setPointerCapture(e.pointerId); hideHint(); });
+const stop = () => { spraying = false; };
+canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop);
+
+const bShower = document.getElementById('t-shower'), bFan = document.getElementById('t-fan'), bShears = document.getElementById('t-shears'), bComb = document.getElementById('t-comb');
+function setTool(t){
+  if (t === 'shears' && cur.kind !== 'sheep') return;
+  if (t === 'comb' && cur.kind !== 'cat') return;
+  bComb.setAttribute('aria-pressed', t === 'comb');
+  tool = t;
+  bShower.setAttribute('aria-pressed', t === 'shower');
+  bFan.setAttribute('aria-pressed', t === 'fan');
+  bShears.setAttribute('aria-pressed', t === 'shears');
+  marker.material.color.set(t === 'shower' ? '#2f86d0' : '#f2a63a');
+}
+bShower.onclick = () => setTool('shower');
+bFan.onclick = () => setTool('fan');
+bShears.onclick = () => setTool('shears');
+bComb.onclick = () => setTool('comb');
+document.getElementById('rot-l').onclick = () => platformTarget -= Math.PI/4;
+document.getElementById('rot-r').onclick = () => platformTarget += Math.PI/4;
+document.getElementById('reset').onclick = () => {
+  cur.wet = cur.startWet; cur.shakeT = 0; cur.poof = 0;
+  for (const p of cur.wool) p.grow = 1;
+  for (const b of cur.grassBlades) b.scale.y = 1;
+  for (const p of cur.tufts) p.mesh.userData.mess = 1;
+};
+window.addEventListener('keydown', e => {
+  if (e.key === '1') setTool('shower');
+  else if (e.key === '2') setTool('fan');
+  else if (e.key === '3') setTool(cur.kind === 'cat' ? 'comb' : 'shears');
+  else if (e.key === 'ArrowLeft') platformTarget -= Math.PI/4;
+  else if (e.key === 'ArrowRight') platformTarget += Math.PI/4;
+  else if (e.key === ' ' && e.target === document.body){ keySpray = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') keySpray = false; });
+const hint = document.getElementById('hint');
+let hintGone = false;
+function hideHint(){ if (!hintGone){ hintGone = true; setTimeout(() => hint.hidden = true, 2500); } }
+
+// ---------- HUD ----------
+const list = document.getElementById('list');
+const hudRows = animals.map(a => {
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<span class="name">${a.name} <span class="pct" style="font-weight:400">the ${a.kind}</span></span><span class="pct"></span><span class="bar"><i></i></span><span class="mood"></span>`;
+  list.appendChild(row);
+  row.hidden = a !== cur;
+  return {row, pct:row.children[1], fill:row.querySelector('.bar i'), mood:row.children[3]};
+});
+const pick = document.getElementById('pick');
+const chips = animals.map((a, i) => {
+  const b = document.createElement('button');
+  b.id = 'pick-' + a.kind;
+  b.textContent = a.kind[0].toUpperCase() + a.kind.slice(1);
+  b.setAttribute('aria-pressed', a === cur);
+  b.onclick = () => setAnimal(i);
+  pick.appendChild(b);
+  return b;
+});
+function setAnimal(i){
+  cur.g.visible = false;
+  cur = animals[i]; shown[0] = cur;
+  cur.g.visible = true;
+  animals.forEach((a, j) => { hudRows[j].row.hidden = a !== cur; chips[j].setAttribute('aria-pressed', a === cur); });
+  bShears.hidden = cur.kind !== 'sheep';
+  bComb.hidden = cur.kind !== 'cat';
+  if ((tool === 'shears' && cur.kind !== 'sheep') || (tool === 'comb' && cur.kind !== 'cat')) setTool('shower');
+}
+let hudT = 0;
+
+// ---------- loop ----------
+const clock = new THREE.Clock();
+const headPos = new THREE.Vector3(target.x, 3.6, target.z);
+const fanPos = new THREE.Vector3(), fanDir = new THREE.Vector3(0,0,-1);
+let bladeSpeed = 0, t = 0;
+const tmpC = new THREE.Color();
+
+// roll the dog around its spine (the x axis) while shaking off water.
+// The head leads and the roll travels down the body to the rump, so the body moves
+// mostly as one piece (a gentle wave, not a twist). Paws and tail stay put.
+// env is 0..1: how strong the shake is right now.
+const SHAKE_SPEED = 27;      // about 4 rolls a second, like a real dog
+const SHAKE_BODY = .32;      // how far the body rolls (radians)
+const SHAKE_HEAD = .42;      // how far the head rolls
+const SHAKE_WAVE = .9;       // how far the roll lags from shoulders to rump
+const NECK_X = .55, NECK_Y = .85;      // the head turns around this point (model space)
+const EYE_CENTER = new THREE.Vector3(1.09, .94, 0);
+// bend the corgi's one-piece fur for the shake and for looking around.
+// look = {yaw, pitch} turns the head (weighted, so the neck bends smoothly);
+// {pdy, pdz} slides the pupils inside the eyes. env is the shake strength (0..1).
+function deformDog(meshes, t, env, cy, look){
+  const roll = env !== 0;
+  const {yaw, pitch, pdy, pdz} = look;
+  const key = [roll ? t : 0, yaw, pitch, pdy, pdz].map(v => v.toFixed(3)).join();
+  const headRoll = SHAKE_HEAD * env * Math.sin(t*SHAKE_SPEED + .5);
+  for (const m of meshes){
+    const b = m.userData.bend;
+    if (b.key === key) continue;
+    b.key = key;
+    const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal;
+    const p = pos.array, n = nor.array, op = b.pos, on = b.nor, wb = b.wb, wh = b.wh;
+    for (let i = 0, k = 0; i < wb.length; i++, k += 3){
+      let x = op[k] + b.ox, y = op[k+1] + b.oy, z = op[k+2] + b.oz;
+      let nx = on[k], ny = on[k+1], nz = on[k+2];
+      if (b.pupil){ y += pdy; z += pdz; }
+      const h = wh[i];
+      if (h > 0 && (yaw || pitch)){
+        // nod (around z), then turn (around y), about the neck
+        const c1 = Math.cos(pitch*h), s1 = Math.sin(pitch*h), c2 = Math.cos(yaw*h), s2 = Math.sin(yaw*h);
+        const dx = x - NECK_X, dy = y - NECK_Y;
+        const x1 = dx*c1 - dy*s1;
+        y = NECK_Y + dx*s1 + dy*c1;
+        x = NECK_X + x1*c2 + z*s2; z = -x1*s2 + z*c2;
+        const n1x = nx*c1 - ny*s1;
+        ny = nx*s1 + ny*c1; nx = n1x*c2 + nz*s2; nz = -n1x*s2 + nz*c2;
+      }
+      if (roll){
+        const along = (.6 - (op[k] + b.ox)) / 1.5;            // 0 at the shoulders, 1 at the rump
+        const a = SHAKE_BODY*env*Math.sin(t*SHAKE_SPEED - SHAKE_WAVE*along)*wb[i] + headRoll*h;
+        const c = Math.cos(a), s = Math.sin(a), yy = y - cy;
+        y = cy + yy*c - z*s; z = yy*s + z*c;
+        const ny2 = ny*c - nz*s; nz = ny*s + nz*c; ny = ny2;
+      }
+      p[k] = x - b.ox; p[k+1] = y - b.oy; p[k+2] = z - b.oz;
+      n[k] = nx; n[k+1] = ny; n[k+2] = nz;
+    }
+    pos.needsUpdate = true; nor.needsUpdate = true;
+  }
+}
+
+// where the corgi looks: its eyes follow the cursor, and if the cursor is too far
+// to one side (or up/down) the head turns the rest of the way
+const EYE_REACH_YAW = .35, EYE_REACH_PITCH = .25;   // how far the eyes alone can look
+const HEAD_MAX_YAW = .7, HEAD_MAX_PITCH = .35;      // how far the head will turn
+function updateLook(a, dt){
+  const lk = a.look || (a.look = {yaw:0, pitch:0, pdy:0, pdz:0});
+  const inner = a.refs.torsoBend.parent;
+  let target;
+  if (pointerSeen){
+    ray.setFromCamera(ndc, camera);
+    const eyeW = inner.localToWorld(EYE_CENTER.clone());
+    const along = eyeW.sub(ray.ray.origin).dot(ray.ray.direction);
+    target = ray.ray.at(Math.max(along, .5), new THREE.Vector3());
+  } else target = camera.position.clone();
+  const d = inner.worldToLocal(target).sub(EYE_CENTER);
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  const wantYaw = clamp(Math.atan2(-d.z, d.x), HEAD_MAX_YAW + .5);
+  const wantPitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), HEAD_MAX_PITCH + .4);
+  const beyond = (v, r) => Math.sign(v) * Math.max(0, Math.abs(v) - r);
+  const headYaw = clamp(beyond(wantYaw, EYE_REACH_YAW), HEAD_MAX_YAW);
+  const headPitch = clamp(beyond(wantPitch, EYE_REACH_PITCH), HEAD_MAX_PITCH);
+  const slow = 1 - Math.exp(-dt*5), fast = 1 - Math.exp(-dt*14);
+  lk.yaw += (headYaw - lk.yaw) * slow;
+  lk.pitch += (headPitch - lk.pitch) * slow;
+  const eyeYaw = clamp((wantYaw - lk.yaw) / .5, 1), eyePitch = clamp((wantPitch - lk.pitch) / .4, 1);
+  lk.pdz += (-eyeYaw * .036 - lk.pdz) * fast;
+  lk.pdy += (eyePitch * .03 - lk.pdy) * fast;
+  return lk;
+}
+
+function fanStrength(x, z){
+  const vx = x - fanPos.x, vz = z - fanPos.z;
+  const along = vx*fanDir.x + vz*fanDir.z;
+  if (along < 0 || along > 5.5) return 0;
+  const perp = Math.abs(vx*fanDir.z - vz*fanDir.x), width = .55 + along*.3;
+  if (perp > width) return 0;
+  return (1 - along/6) * (1 - .5*perp/width);
+}
+
+function frame(){
+  const dt = Math.min(clock.getDelta(), .05); t += dt;
+  const active = spraying || keySpray;
+
+  platform.rotation.y += (platformTarget - platform.rotation.y) * (1 - Math.exp(-dt*6));
+  platform.updateMatrixWorld(true);
+  for (const a of shown){ a.g.getWorldPosition(a.world); a.hits = 0; a.wind = 0; }
+
+  marker.position.set(target.x, .02, target.z);
+  marker.visible = tool !== 'shears' && tool !== 'comb';
+  marker.material.opacity = active ? .9 : .5;
+
+  // shower
+  shower.visible = tool === 'shower';
+  headPos.lerp(new THREE.Vector3(target.x, 3.6, target.z), 1 - Math.exp(-dt*12));
+  shower.position.copy(headPos);
+  if (tool === 'shower' && active){
+    const count = Math.round(520*dt);
+    for (let i = 0; i < count; i++){
+      const r = Math.sqrt(Math.random())*.36, th = Math.random()*Math.PI*2;
+      const ox = Math.cos(th)*r, oz = Math.sin(th)*r;
+      water.spawn(headPos.x+ox, headPos.y-.1, headPos.z+oz, ox*.9, -4.5 - Math.random()*1.5, oz*.9, 2);
+    }
+  }
+
+  // fan: sits behind the aim point (towards the camera) and blows at it
+  fan.visible = tool === 'fan';
+  fanDir.set(target.x - camera.position.x, 0, target.z - camera.position.z).normalize();
+  const want = new THREE.Vector3(target.x - fanDir.x*2.1, 1.0, target.z - fanDir.z*2.1);
+  fanPos.lerp(want, 1 - Math.exp(-dt*12));
+  fan.position.copy(fanPos);
+  fan.lookAt(fanPos.x + fanDir.x, fanPos.y, fanPos.z + fanDir.z);
+  const blowing = tool === 'fan' && active;
+  bladeSpeed += ((blowing ? 30 : 0) - bladeSpeed) * (1 - Math.exp(-dt*4));
+  blades.rotation.z += bladeSpeed*dt;
+  if (blowing){
+    const count = Math.round(200*dt);
+    for (let i = 0; i < count; i++){
+      const th = Math.random()*Math.PI*2, r = Math.random()*.5;
+      const px = -fanDir.z*Math.cos(th)*r, py = Math.sin(th)*r, pz = fanDir.x*Math.cos(th)*r;
+      air.spawn(fanPos.x+px, fanPos.y+py, fanPos.z+pz,
+        fanDir.x*7 + (Math.random()-.5)*1.2, (Math.random()-.5)*.8, fanDir.z*7 + (Math.random()-.5)*1.2, .7);
+    }
+    for (const a of shown) a.wind = fanStrength(a.world.x, a.world.z);
+  }
+
+  stepPool(water, dt, 9);
+  stepPool(drips, dt, 9, blowing ? (k, d) => {
+    const s = fanStrength(drips.pos[k], drips.pos[k+2]);
+    if (s){ drips.vel[k] += fanDir.x*14*s*d; drips.vel[k+2] += fanDir.z*14*s*d; }
+  } : null);
+  stepPool(air, dt, 0);
+
+  // shears: aim at the wool under the pointer and snip it off
+  shears.visible = tool === 'shears';
+  if (tool === 'shears'){
+    ray.setFromCamera(ndc, camera);
+    const woolMeshes = cur.wool.filter(p => p.mesh.visible).map(p => p.mesh);
+    const bodyMeshes = cur.parts.map(p => p.mesh);
+    const hit = ray.intersectObjects(woolMeshes.length ? woolMeshes : bodyMeshes)[0] || ray.intersectObjects(bodyMeshes)[0];
+    const spot = hit ? hit.point.clone() : new THREE.Vector3(target.x, 1.3*SC, target.z);
+    const toCam = camera.position.clone().sub(spot).normalize();
+    shears.position.lerp(spot.addScaledVector(toCam, .35), 1 - Math.exp(-dt*18));
+    shears.rotation.set(0, 0, -.55);
+    const open = active ? .08 + .3*Math.abs(Math.sin(t*16)) : .35;
+    bladeA.rotation.z = open; bladeB.rotation.z = -open;
+    if (active && hit && t - (cur.lastSnip || 0) > .07){
+      cur.lastSnip = t;
+      const wp = new THREE.Vector3();
+      for (const p of cur.wool){
+        if (p.grow < .35) continue;
+        p.mesh.getWorldPosition(wp);
+        if (wp.distanceTo(hit.point) < .3*SC){
+          spawnClump(wp, p.mesh.material.color.clone(), cur.world, .75);
+          p.grow = 0; cur.lastCut = t;
+        }
+      }
+    }
+  }
+  // comb: stroke it across the cat to lay the tufts flat
+  comb.visible = tool === 'comb';
+  if (tool === 'comb'){
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(cur.parts.map(p => p.mesh))[0];
+    const spot = hit ? hit.point.clone() : new THREE.Vector3(target.x, 1.1*SC, target.z);
+    const toCam = camera.position.clone().sub(spot).normalize();
+    spot.addScaledVector(toCam, .25); spot.y += .12;
+    const prev = comb.position.clone();
+    comb.position.lerp(spot, 1 - Math.exp(-dt*18));
+    comb.rotation.set(0, 0, THREE.MathUtils.clamp((prev.x - comb.position.x)*6, -.4, .4));
+    if (active && hit){
+      const moved = cur.combPt ? cur.combPt.distanceTo(hit.point) : 0;
+      cur.combPt = hit.point.clone();
+      if (moved > .005 && moved < .6){
+        cur.lastComb = t;
+        const wp = new THREE.Vector3();
+        for (const p of cur.tufts){
+          p.mesh.getWorldPosition(wp);
+          if (wp.distanceTo(hit.point) < .4*SC){
+            const u = p.mesh.userData;
+            u.mess = Math.max(0, u.mess - moved*3);
+          }
+        }
+      }
+    } else cur.combPt = null;
+  }
+  stepClumps(dt, blowing);
+
+  // animals
+  for (const a of shown){
+    const before = a.wet;
+    a.wet += a.hits * .0013 * (1 - a.waterproof);
+    a.wet -= a.wind * .38 * dt;
+    a.wet -= .006 * dt;
+    a.wet = Math.min(1, Math.max(0, a.wet));
+    if (before > .04 && a.wet <= .04 && a.wind > 0) a.poof = 1;
+    a.poof = Math.max(0, a.poof - dt*1.6);
+
+    // shake off water
+    if (a.canShake && a.wet > .45 && a.hits === 0 && a.shakeT <= 0 && Math.random() < dt*.3) a.shakeT = .9;
+    if (a.shakeT > 0){
+      a.shakeT -= dt;
+      a.wet = Math.max(0, a.wet - dt*.14);
+      const n = Math.round(90*dt);
+      for (let i = 0; i < n; i++){
+        const th = Math.random()*Math.PI*2;
+        drips.spawn(a.world.x + Math.cos(th)*a.r*.8, (.5 + Math.random()*.6)*SC, a.world.z + Math.sin(th)*a.r*.8,
+          Math.cos(th)*3, 1.5 + Math.random(), Math.sin(th)*3, 1);
+      }
+    }
+    const sk = a.shakeT > 0 ? a.shakeT/.9 : 0;
+    // a real dog shake: starts gently, peaks, then settles (one smooth swell over the shake)
+    if (a.refs.torsoBend) deformDog(a.refs.torsoBend.userData.meshes, t, sk > 0 ? Math.sin(Math.PI * (1 - sk)) : 0, a.center.y, updateLook(a, dt));
+    else {
+      a.body.rotation.x = Math.sin(t*48) * .32 * sk;
+      a.body.rotation.y = Math.sin(t*48 + 1) * .08 * sk;
+    }
+
+    // drips
+    if (a.wet > .12 && Math.random() < a.wet * 25 * dt){
+      const th = Math.random()*Math.PI*2;
+      drips.spawn(a.world.x + Math.cos(th)*a.r*.6, (.35 + Math.random()*.5)*SC, a.world.z + Math.sin(th)*a.r*.6, 0, 0, 0, 1);
+    }
+
+    // looks: darker, shinier, flatter fur when wet
+    const w = a.wet;
+    for (const p of a.parts){
+      if (!p.noWet){
+        tmpC.copy(p.base).lerp(p.wet, w);
+        p.mesh.material.color.copy(tmpC);
+        p.mesh.material.roughness = .85 - w*.55;
+      }
+      if (p.fluff){
+        const k = 1 - p.fluff*w + a.poof*.18 + (a.wind ? Math.sin(t*40 + p.basePos.x*9)*.04*a.wind : 0);
+        p.mesh.scale.copy(p.baseScale).multiplyScalar(k);
+        p.mesh.position.copy(a.center).addScaledVector(p.basePos.clone().sub(a.center), 1 - p.fluff*w*.45);
+      }
+      if (p.wool){
+        p.mesh.scale.multiplyScalar(Math.max(p.grow, .001));
+        p.mesh.visible = p.grow > .04;
+      }
+    }
+    a.puddle.material.opacity = a.kind === 'duck' ? 0 : Math.min(.45, w*.55);
+    if (a.refs.tail){
+      if (a.kind === 'dog') a.refs.tail.rotation.y = Math.sin(t*14) * (w < .45 ? .7 : .2);
+      else a.refs.tail.rotation.y = Math.sin(t*(w > .4 ? 9 : 2)) * (w > .4 ? .5 : .2);
+    }
+    if (a.kind === 'cat'){
+      const flat = Math.min(1, w*2) * .9;
+      a.refs.earR.rotation.x = .3 + flat; a.refs.earL.rotation.x = -.3 - flat;
+      // tufts: wind and shaking mess them up, the comb lays them flat, water plasters them down
+      let messSum = 0;
+      for (const p of a.tufts){
+        const u = p.mesh.userData;
+        u.mess = Math.min(1, u.mess + a.wind*dt*.35 + (a.shakeT > 0 ? dt*.5 : 0));
+        messSum += u.mess;
+        const look = u.mess * (1 - w*.8);
+        p.mesh.quaternion.copy(u.smoothQ).slerp(u.messyQ, look);
+        p.mesh.scale.copy(u.baseScale).multiplyScalar(.4 + .6*look);
+      }
+      a.neat = 1 - messSum / a.tufts.length;
+      a.combing = t - a.lastComb < .8;
+    }
+    if (a.kind === 'duck'){
+      // float low in the pond, rocking gently, with ripples spreading out
+      a.body.position.y = a.center.y - .25;
+      a.body.rotation.x = Math.sin(t*1.1) * .03;
+      a.body.rotation.z = Math.sin(t*1.6) * .04;
+      a.refs.ripples.forEach((r, i) => {
+        const ph = (t*.35 + i/3) % 1;
+        r.scale.setScalar(.45 + .65*ph);
+        r.material.opacity = .45 * (1 - ph) * Math.min(1, ph*6);
+      });
+    }
+    if (a.kind === 'sheep'){
+      // after a haircut, the sheep wanders its head down to the grass; eating regrows wool
+      const missing = a.wool.some(p => p.grow < 1);
+      const wantEat = missing && t - a.lastCut > 1.2 && a.shakeT <= 0;
+      a.eat += ((wantEat ? 1 : 0) - a.eat) * (1 - Math.exp(-dt*3));
+      const hp = a.refs.headPivot;
+      hp.position.set(SHEEP_NECK[0] + a.eat*.12, SHEEP_NECK[1] - a.eat*.28, 0);
+      hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0);
+      const eating = a.eat > .7;
+      if (eating) for (const p of a.wool) if (p.grow < 1) p.grow = Math.min(1, p.grow + dt*.16);
+      for (const b of a.grassBlades)
+        b.scale.y = eating ? Math.max(.25, b.scale.y - dt*.12) : Math.min(1, b.scale.y + dt*.04);
+      a.woolPct = a.wool.length ? a.wool.reduce((s, p) => s + p.grow, 0) / a.wool.length : 1;
+    }
+  }
+
+  hudT -= dt;
+  if (hudT <= 0){
+    hudT = .1;
+    animals.forEach((a, i) => {
+      const r = hudRows[i], pct = Math.round(a.wet*100);
+      r.pct.textContent = pct + '% wet';
+      r.fill.style.width = pct + '%';
+      r.mood.textContent = a.mood(a.wet, a);
+    });
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+resize();
+setTool('shower');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

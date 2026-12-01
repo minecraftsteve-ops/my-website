@@ -90,9 +90,11 @@
     .tab:hover { color: var(--text); background: #fbefe8; }
     .tab[aria-current="page"] { color: #fff; background: var(--accent); }
 
-    @media (max-width: 400px) {
-      .name { font-size: 1.05rem; }
-      .tab { padding: 7px 13px; font-size: 0.95rem; }
+    @media (max-width: 460px) {
+      nav .inner { padding-left: 16px; }
+      .name { font-size: 1rem; }
+      .tabs { gap: 2px; }
+      .tab { padding: 6px 10px; font-size: 0.92rem; }
     }
 
     /* ---------- Soft background blobs ---------- */
@@ -146,6 +148,7 @@
     .about-head {
       position: relative;
       padding: 140px 0 44px;
+      overflow-x: clip;   /* let the blobs spill downwards, but never off the side of a phone screen */
     }
     .about-head .wrap { position: relative; }
     .about-head .blobs { overflow: visible; }
@@ -202,6 +205,38 @@
       white-space: nowrap;
     }
 
+    /* ---------- Games ---------- */
+    .games {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      margin: 0 0 72px;
+    }
+    .game {
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 8px 28px #2e2a3b0a;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .game:hover { transform: translateY(-4px); box-shadow: 0 14px 34px #2e2a3b14; }
+    .game img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+    .game-body { padding: 20px 24px 24px; display: flex; flex-direction: column; flex: 1; }
+    .game h2 { font-size: 1.3rem; margin-bottom: 8px; }
+    .game p { margin: 0 0 18px; color: var(--muted); }
+    .play {
+      align-self: flex-start;
+      margin-top: auto;
+      font-family: "Fredoka", sans-serif;
+      color: #fff;
+      background: var(--accent);
+      padding: 8px 22px;
+      border-radius: 999px;
+    }
+
     footer {
       padding: 28px 0 36px;
       text-align: center;
@@ -230,6 +265,7 @@
         <div class="tabs" role="navigation" aria-label="Main">
           <a class="tab" href="#home" data-tab="home">Home</a>
           <a class="tab" href="#about" data-tab="about">About</a>
+          <a class="tab" href="#games" data-tab="games">Games</a>
         </div>
       </div>
     </div>
@@ -323,21 +359,50 @@
     </div>
   </main>
 
+  <!-- ================= GAMES ================= -->
+  <main data-panel="games" hidden>
+    <header class="about-head">
+      <div class="blobs" aria-hidden="true">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+      </div>
+      <div class="wrap">
+        <h1>Games</h1>
+        <p>Things I've made that you can play.</p>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div class="games">
+        <a class="game" href="games/fluff-island/">
+          <img src="games/fluff-island/preview.jpg" alt="A fluffy black-faced sheep standing on a floating grass island" width="800" height="600">
+          <div class="game-body">
+            <h2>Fluff Island</h2>
+            <p>Shower a corgi, a cat, a duck and a sheep, dry them off with a fan, comb the cat and shear the sheep.</p>
+            <span class="play">Play</span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </main>
+
   <footer>© 2026 Steven Zhu</footer>
 
   <script>
-    // Tab switching: #about shows About, anything else shows Home.
+    // Tab switching: #about shows About, #games shows Games, anything else shows Home.
     const panels = document.querySelectorAll('[data-panel]');
     const tabs = document.querySelectorAll('[data-tab]');
+    const titles = { home: 'Steven Zhu', about: 'About · Steven Zhu', games: 'Games · Steven Zhu' };
 
     function show() {
-      const active = location.hash === '#about' ? 'about' : 'home';
+      const hash = location.hash.slice(1);
+      const active = titles[hash] ? hash : 'home';
       panels.forEach(p => { p.hidden = p.dataset.panel !== active; });
       tabs.forEach(t => {
         if (t.dataset.tab === active) t.setAttribute('aria-current', 'page');
         else t.removeAttribute('aria-current');
       });
-      document.title = active === 'about' ? 'About · Steven Zhu' : 'Steven Zhu';
+      document.title = titles[active];
       window.scrollTo(0, 0);
     }
 
