@@ -798,8 +798,8 @@ function updateLook(a, dt){
   lk.yaw += (headYaw - lk.yaw) * slow;
   lk.pitch += (headPitch - lk.pitch) * slow;
   const eyeYaw = clamp((wantYaw - lk.yaw) / .5, 1), eyePitch = clamp((wantPitch - lk.pitch) / .4, 1);
-  lk.pdz += (-eyeYaw * .036 * (1 - e) - lk.pdz) * fast;
-  lk.pdy += (eyePitch * .03 * (1 - e) + .025 * e - lk.pdy) * fast;
+  lk.pdz += (-eyeYaw * .03 * (1 - e) - lk.pdz) * fast;
+  lk.pdy += (eyePitch * .025 * (1 - e) + .02 * e - lk.pdy) * fast;
   const wantShut = Math.min(1, Math.max(0, (e - .45) / .35));             // eyes drift shut once he settles into the breeze
   lk.shut = (lk.shut || 0) + (wantShut - (lk.shut || 0)) * (1 - Math.exp(-dt*4));
   return lk;
