@@ -779,14 +779,16 @@ function updateLook(a, dt){
   const wantYaw = clamp(Math.atan2(-d.z, d.x), HEAD_MAX_YAW + .5);
   const wantPitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), HEAD_MAX_PITCH + .4);
   const beyond = (v, r) => Math.sign(v) * Math.max(0, Math.abs(v) - r);
-  const headYaw = clamp(beyond(wantYaw, EYE_REACH_YAW), HEAD_MAX_YAW);
-  const headPitch = clamp(beyond(wantPitch, EYE_REACH_PITCH), HEAD_MAX_PITCH);
+  // in the fan's breeze the corgi forgets the cursor: chin up, swaying gently, eyes drifting up
+  const e = a.enjoy || 0;
+  const headYaw = clamp(beyond(wantYaw, EYE_REACH_YAW), HEAD_MAX_YAW) * (1 - e) + Math.sin(t*1.3) * .14 * e;
+  const headPitch = clamp(beyond(wantPitch, EYE_REACH_PITCH), HEAD_MAX_PITCH) * (1 - e) + .45 * e;
   const slow = 1 - Math.exp(-dt*5), fast = 1 - Math.exp(-dt*14);
   lk.yaw += (headYaw - lk.yaw) * slow;
   lk.pitch += (headPitch - lk.pitch) * slow;
   const eyeYaw = clamp((wantYaw - lk.yaw) / .5, 1), eyePitch = clamp((wantPitch - lk.pitch) / .4, 1);
-  lk.pdz += (-eyeYaw * .036 - lk.pdz) * fast;
-  lk.pdy += (eyePitch * .03 - lk.pdy) * fast;
+  lk.pdz += (-eyeYaw * .036 * (1 - e) - lk.pdz) * fast;
+  lk.pdy += (eyePitch * .03 * (1 - e) + .025 * e - lk.pdy) * fast;
   return lk;
 }
 
@@ -917,6 +919,10 @@ function frame(){
     if (before > .04 && a.wet <= .04 && a.wind > 0) a.poof = 1;
     a.poof = Math.max(0, a.poof - dt*1.6);
 
+    // standing in the fan's breeze: lift the head and enjoy it (not while shaking)
+    const breezy = a.wind > .05 && a.shakeT <= 0 && (a.kind === 'dog' || a.kind === 'sheep');
+    a.enjoy = (a.enjoy || 0) + ((breezy ? 1 : 0) - (a.enjoy || 0)) * (1 - Math.exp(-dt*(breezy ? 3 : 1.5)));
+
     // shake off water
     if (a.canShake && a.wet > .45 && a.hits === 0 && a.shakeT <= 0 && Math.random() < dt*.3) a.shakeT = .9;
     if (a.shakeT > 0){
@@ -1009,11 +1015,12 @@ function frame(){
     if (a.kind === 'sheep'){
       // after a haircut, the sheep wanders its head down to the grass; eating regrows wool
       const missing = a.wool.some(p => p.grow < 1);
-      const wantEat = missing && t - a.lastCut > 1.2 && a.shakeT <= 0;
+      const wantEat = missing && t - a.lastCut > 1.2 && a.shakeT <= 0 && a.enjoy < .3;
       a.eat += ((wantEat ? 1 : 0) - a.eat) * (1 - Math.exp(-dt*3));
       const hp = a.refs.headPivot;
       hp.position.set(SHEEP_NECK[0] + a.eat*.12, SHEEP_NECK[1] - a.eat*.28, 0);
-      hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0);
+      hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0) + .45*a.enjoy;   // chin up into the breeze
+      hp.rotation.y = Math.sin(t*1.3) * .14 * a.enjoy;
       hp.rotation.x = SHAKE_HEAD * a.shakeEnv * Math.sin(t*SHAKE_SPEED + .5);   // head shakes like the dog's
       const tl = a.refs.tail, ta = shakeAngle(a.shakeEnv, -.66), ty = .98 - a.center.y;
       tl.position.set(-.66, a.center.y + ty*Math.cos(ta), ty*Math.sin(ta)); tl.rotation.x = ta;
@@ -1032,7 +1039,7 @@ function frame(){
       const r = hudRows[i], pct = Math.round(a.wet*100);
       r.pct.textContent = pct + '% wet';
       r.fill.style.width = pct + '%';
-      r.mood.textContent = a.mood(a.wet, a);
+      r.mood.textContent = a.enjoy > .5 ? 'Loving the breeze' : a.mood(a.wet, a);
     });
   }
 
