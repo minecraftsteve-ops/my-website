@@ -434,6 +434,7 @@ const animals = [
         sheepShake.push(m);
       };
       const sheepShake = refs.shakeMeshes = [];
+      const sheepEyes = refs.eyes = [];
       const isHead = name => /^(Head|Ears|EarInner|Eyes|Pupils|Shine|Nose|Topknot)$/.test(name);
       const bytes = Uint8Array.from(atob(window.SHEEP_GLB), c => c.charCodeAt(0));
       new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
@@ -444,11 +445,19 @@ const animals = [
           const hex = palette[isWool ? 'Wool' : name] || '#' + m.material.color.clone().convertLinearToSRGB().getHexString();
           const noWet = ['Eyes', 'Pupils', 'Shine', 'Nose', 'Hooves'].includes(name);
           if (name === 'Tail'){ m.position.set(0, 0, 0); adopt(m, hex, {parent:tail}); }
-          else if (isHead(name)){ m.position.sub(hp.position); adopt(m, hex, {parent:hp, noWet, basic:name === 'Shine'}); }
+          else if (isHead(name)){
+            m.position.sub(hp.position); adopt(m, hex, {parent:hp, noWet, basic:name === 'Shine'});
+            if (/^(Eyes|Pupils|Shine)$/.test(name)) sheepEyes.push(m);
+          }
           else if (isWool) adopt(m, hex, {wool:true, fluff:.1});   // wet wool goes flat and soggy, not away
           else { adopt(m, hex, {noWet}); if (name === 'Skin') bendable(m); }
         }
         sheep.wool = sheep.parts.filter(p => p.wool);
+        // move the eye pieces' origin onto the eyes' middle line, so scaling them flat closes the eyes
+        const white = sheepEyes.find(m => m.name.startsWith('Eyes')).geometry;
+        white.computeBoundingBox();
+        const mid = (white.boundingBox.min.y + white.boundingBox.max.y) / 2;
+        for (const m of sheepEyes){ m.geometry.translate(0, -mid, 0); m.position.y += mid; }
       }, err => console.error('Could not load the sheep model', err));
     }}),
 ];
@@ -1025,6 +1034,14 @@ function frame(){
       hp.position.set(SHEEP_NECK[0] + a.eat*.12, SHEEP_NECK[1] - a.eat*.28, 0);
       hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0) + .45*a.enjoy;   // chin up into the breeze
       hp.rotation.y = Math.sin(t*1.3) * .14 * a.enjoy;
+      // eyes drift shut once it settles into the breeze: the whites become a thin pale line
+      const wantShut = Math.min(1, Math.max(0, (a.enjoy - .45) / .35));
+      a.shut = (a.shut || 0) + (wantShut - (a.shut || 0)) * (1 - Math.exp(-dt*4));
+      for (const m of a.refs.eyes){
+        const flat = /^Eyes/.test(m.name) ? .88 : 1;
+        m.scale.y = Math.max(.001, 1 - flat*a.shut);
+        m.visible = m.scale.y > .02;
+      }
       hp.rotation.x = SHAKE_HEAD * a.shakeEnv * Math.sin(t*SHAKE_SPEED + .5);   // head shakes like the dog's
       const tl = a.refs.tail, ta = shakeAngle(a.shakeEnv, -.66), ty = .98 - a.center.y;
       tl.position.set(-.66, a.center.y + ty*Math.cos(ta), ty*Math.sin(ta)); tl.rotation.x = ta;
