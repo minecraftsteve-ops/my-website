@@ -317,7 +317,8 @@ const animals = [
         for (let i = 0; i < n; i++){
           [wb[i], wh[i]] = shakeWeights(p[i*3] + o.x, p[i*3+1] + o.y, p[i*3+2] + o.z, head);
         }
-        m.userData.bend = {wb, wh, ox:o.x, oy:o.y, oz:o.z, pupil:/^(Pupils|Shine)/.test(m.name), pos:p.slice(), nor:g.attributes.normal.array.slice()};
+        m.userData.bend = {wb, wh, ox:o.x, oy:o.y, oz:o.z, pupil:/^(Pupils|Shine)/.test(m.name), eye:/^(Eyes|Pupils|Shine)/.test(m.name) ? (/^Shine/.test(m.name) ? 1 : .9) : 0,
+          pos:p.slice(), nor:g.attributes.normal.array.slice()};
         bend.userData.meshes.push(m);
       };
       const palette = {Fur:'#e48a3a', White:'#fbf6ec', HeadFur:'#e48a3a', HeadWhite:'#fbf6ec', EarFur:'#e48a3a', EarInner:'#f3b9a3', Eyes:'#3b2416',
@@ -718,8 +719,8 @@ const EYE_CENTER = new THREE.Vector3(1.09, .94, 0);
 // {pdy, pdz} slides the pupils inside the eyes. env is the shake strength (0..1).
 function deformDog(meshes, t, env, cy, look){
   const roll = env !== 0;
-  const {yaw, pitch, pdy, pdz} = look;
-  const key = [roll ? t : 0, yaw, pitch, pdy, pdz].map(v => v.toFixed(3)).join();
+  const {yaw, pitch, pdy, pdz} = look, shut = look.shut || 0;
+  const key = [roll ? t : 0, yaw, pitch, pdy, pdz, shut].map(v => v.toFixed(3)).join();
   const headRoll = SHAKE_HEAD * env * Math.sin(t*SHAKE_SPEED + .5);
   for (const m of meshes){
     const b = m.userData.bend;
@@ -730,7 +731,8 @@ function deformDog(meshes, t, env, cy, look){
     for (let i = 0, k = 0; i < wb.length; i++, k += 3){
       let x = op[k] + b.ox, y = op[k+1] + b.oy, z = op[k+2] + b.oz;
       let nx = on[k], ny = on[k+1], nz = on[k+2];
-      if (b.pupil){ y += pdy; z += pdz; }
+      if (b.pupil){ y += pdy*(1 - shut); z += pdz*(1 - shut); }
+      if (b.eye && shut) y = EYE_CENTER.y - .012*shut + (y - EYE_CENTER.y) * (1 - b.eye*shut);   // eyes closed: a thin sleepy line
       const h = wh[i];
       if (h > 0 && (yaw || pitch)){
         // nod (around z), then turn (around y), about the neck
@@ -789,6 +791,8 @@ function updateLook(a, dt){
   const eyeYaw = clamp((wantYaw - lk.yaw) / .5, 1), eyePitch = clamp((wantPitch - lk.pitch) / .4, 1);
   lk.pdz += (-eyeYaw * .036 * (1 - e) - lk.pdz) * fast;
   lk.pdy += (eyePitch * .03 * (1 - e) + .025 * e - lk.pdy) * fast;
+  const wantShut = Math.min(1, Math.max(0, (e - .45) / .35));             // eyes drift shut once he settles into the breeze
+  lk.shut = (lk.shut || 0) + (wantShut - (lk.shut || 0)) * (1 - Math.exp(-dt*4));
   return lk;
 }
 
