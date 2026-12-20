@@ -220,6 +220,13 @@ function setupEyes(refs, eyes, hp, pupilRe, turn, headCentre){
   hp.add(pv);
   for (const m of eyes) if (pupilRe.test(m.name)){ m.position.sub(pv.position); pv.add(m); }
   refs.pupilTurn = turn;
+  // the whites bulge, so seen from the side they could hide the pupils sitting on them.
+  // Draw the whites without blocking anything, then the pupils, then the shine, always on top of them
+  for (const m of eyes){
+    const layer = /^Eyes/.test(m.name) ? 1 : /^Shine/.test(m.name) ? 3 : 2;
+    m.renderOrder = layer;
+    if (layer === 1 && pupilRe.test('Pupils')) m.material.depthWrite = false;
+  }
 }
 function centreEyes(eyes){
   const white = eyes.find(m => m.name.startsWith('Eyes'));
