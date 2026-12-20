@@ -92,6 +92,8 @@ body{margin:0;font-size:14px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="models/corgi.js"></script>
 <script src="models/sheep.js"></script>
+<script src="models/cat.js"></script>
+<script src="models/duck.js"></script>
 <script>
 (() => {
 const canvas = document.getElementById('c');
@@ -206,6 +208,16 @@ const SC = 1.5; // the one animal on stage is drawn bigger
 // three flat bands of light for cartoon shading
 const TOON = new THREE.DataTexture(new Uint8Array([150,150,150, 215,215,215, 255,255,255]), 3, 1, THREE.RGBFormat);
 TOON.minFilter = TOON.magFilter = THREE.NearestFilter; TOON.generateMipmaps = false; TOON.needsUpdate = true;
+// parse a .glb embedded as base64 and hand each mesh (and its short name) to `each`
+function loadModel(b64, label, each){
+  if (!b64 || !THREE.GLTFLoader) return;
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
+    const meshes = [];
+    gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+    for (const m of meshes) each(m, m.name.split(/[._]/)[0]);
+  }, err => console.error('Could not load the ' + label + ' model', err));
+}
 function makeAnimal(def){
   const g = new THREE.Group();            // stays still: holds the puddle and grass
   const body = new THREE.Group();          // shakes: pivots around the body's middle
@@ -214,7 +226,7 @@ function makeAnimal(def){
   const parts = [];
   const refs = {};
   const add = (geo, hex, pos, o = {}) => {
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color:hex, roughness:.85}));
+    const m = new THREE.Mesh(geo, o.toon ? new THREE.MeshToonMaterial({color:hex, gradientMap:TOON}) : new THREE.MeshStandardMaterial({color:hex, roughness:.85}));
     m.position.set(...pos);
     if (o.scale) m.scale.set(...o.scale);
     if (o.rot) m.rotation.set(...o.rot);
@@ -345,64 +357,39 @@ const animals = [
       if (a.neat < .3) return 'Scruffy, needs a comb';
       return `Purring · fur ${neat}% neat`;
     },
-    build(add, pivot, limb){
-      const fur='#8a8f99', light='#cdd0d6';
-      // slim, long torso
-      add(S(.34), fur, [.28,.74,0], {scale:[1.1,1,.88], fluff:.3});
-      add(S(.34), fur, [-.08,.7,0], {scale:[1.55,.85,.8], fluff:.32});
-      add(S(.3), fur, [-.45,.72,0], {scale:[1.1,.95,.9], fluff:.3});
-      add(S(.26), light, [.05,.56,0], {scale:[1.6,.6,.8], fluff:.25});
+    build(add, pivot, limb, adopt){
+      // a grey cat modelled in Blender (models/cat.py), embedded in models/cat.js
+      const fur = '#6f7480';   // the cartoon shading lightens colours, so start a bit darker
+      const earR = pivot('earR', [.60, 1.30, .17]), earL = pivot('earL', [.60, 1.30, -.17]);
+      const tail = pivot('tail', [-.66, .82, 0]);
       // scruffy tufts that stick out every which way until they're combed flat
       const UP = new THREE.Vector3(0, 1, 0);
       for (let i = 0; i < 24; i++){
-        const x = -.55 + (i % 6)*.19 + (Math.random()-.5)*.06;
+        const x = -.55 + (i % 6)*.18 + (Math.random()-.5)*.06;
         const ang = -.35 + Math.floor(i/6)*.9 + (Math.random()-.5)*.3;
         const n = new THREE.Vector3(0, Math.sin(ang), Math.cos(ang));
-        const m = add(Cone(.05,.17), fur, [x, .71 + n.y*(x > .15 ? .32 : .28), n.z*.26]);
+        const m = add(Cone(.06,.2), '#5f646f', [x, .72 + n.y*.37, n.z*.42], {toon:true});   // a shade darker so they show
         const messy = n.clone().add(new THREE.Vector3((Math.random()-.5)*1.2, (Math.random()-.5)*.6, (Math.random()-.5)*.6)).normalize();
         const smooth = new THREE.Vector3(-1, n.y*.04, n.z*.04).normalize();   // lies flat back along the body
         m.userData = {messyQ:new THREE.Quaternion().setFromUnitVectors(UP, messy),
           smoothQ:new THREE.Quaternion().setFromUnitVectors(UP, smooth), mess:1, baseScale:m.scale.clone()};
       }
-      // neck and head
-      limb([.38,.85,0], [.56,1.05,0], .16, .13, fur);
-      add(S(.3), fur, [.64,1.13,0], {scale:[1,.92,1], fluff:.15});
-      add(S(.13), light, [.88,1.05,0], {scale:[.9,.7,1.15]});
-      add(S(.035), '#e58a9a', [.99,1.1,0], {noWet:true});
-      for (const z of [-.12,.12]) add(S(.055), '#3d9a42', [.87,1.2,z], {noWet:true});
-      for (const z of [-.15,.15]) add(Cone(.11,.24), fur, [.6,1.42,z], {rot:[z>0?.3:-.3,0,0], ref:z>0?'earR':'earL'});
-      // legs with shoulders, elbows, knees and hocks
-      for (const z of [-.15,.15]){
-        add(S(.12), fur, [.3,.6,z], {scale:[1,1.2,.8]});
-        limb([.3,.6,z], [.33,.33,z], .08, .07, fur); add(S(.07), fur, [.33,.33,z]);
-        limb([.33,.33,z], [.35,.06,z], .07, .06, fur);
-        add(S(.075), light, [.38,.05,z], {scale:[1.4,.6,1]});
-        add(S(.17), fur, [-.48,.6,z], {scale:[1.2,1.3,.75]});
-        limb([-.48,.6,z], [-.36,.36,z], .1, .075, fur); add(S(.075), fur, [-.36,.36,z]);
-        limb([-.36,.36,z], [-.55,.2,z], .07, .06, fur); add(S(.06), fur, [-.55,.2,z]);
-        limb([-.55,.2,z], [-.5,.06,z], .06, .06, fur);
-        add(S(.075), light, [-.46,.05,z], {scale:[1.4,.6,1]});
-      }
-      const tp = pivot('tail', [-.72,.82,0]); tp.rotation.z = .45;
-      limb([0,0,0], [0,.5,0], .055, .045, fur, {parent:tp});
-      add(S(.045), fur, [0,.5,0], {parent:tp});
-      limb([0,.5,0], [-.12,.85,0], .045, .035, fur, {parent:tp});
+      const palette = {Fur:fur, Head:fur, Tail:fur, EarR:fur, EarL:fur, Light:'#d7d9de', Muzzle:'#d7d9de',
+        EarInnerR:'#e7a3ad', EarInnerL:'#e7a3ad', Eyes:'#8cc84b', Pupils:'#151515', Shine:'#ffffff', Nose:'#e58a9a'};
+      loadModel(window.CAT_GLB, 'cat', (m, name) => {
+        const hex = palette[name] || fur;
+        if (/^Ear/.test(name)){ m.position.set(0, 0, 0); adopt(m, hex, {parent:name.endsWith('R') ? earR : earL}); }
+        else if (name === 'Tail'){ m.position.set(0, 0, 0); adopt(m, hex, {parent:tail}); }
+        else adopt(m, hex, {noWet:['Eyes', 'Pupils', 'Shine', 'Nose'].includes(name), basic:name === 'Shine'});
+      });
     }}),
   makeAnimal({name:'Pond', kind:'duck', pos:[-1.2,0,1.8], face:-Math.PI/2 + 0.2, r:.55, h:1.3, center:[0,.55,0], waterproof:.6, darken:.82, canShake:false, startWet:.3,
     mood:w => w<.15 ? 'Wants a splash' : w<.6 ? 'Quacking happily' : 'Living its best life',
-    build(add){
-      const y='#f6c945';
-      add(S(.42), y, [0,.55,0], {scale:[1.3,.85,.95]});
-      add(S(.15), y, [-.56,.76,0], {scale:[1.2,.6,.8]});
-      add(Cyl(.14,.18,.35), y, [.4,.82,0]);
-      add(S(.28), y, [.45,1.07,0]);
-      add(S(.13), '#f08a24', [.76,1.02,0], {scale:[1.6,.45,.9], noWet:true});
-      for (const z of [-.16,.16]) add(S(.045), '#1b1b1b', [.63,1.16,z], {noWet:true});
-      for (const z of [-.38,.38]) add(S(.25), '#e8b42c', [-.02,.62,z], {scale:[1.3,.6,.35]});
-      for (const z of [-.15,.15]){
-        add(Cyl(.03,.03,.25), '#f08a24', [.05,.15,z], {noWet:true});
-        add(new THREE.BoxGeometry(.26,.04,.18), '#f08a24', [.12,.02,z], {noWet:true});
-      }
+    build(add, pivot, limb, adopt){
+      // a round duckling modelled in Blender (models/duck.py), embedded in models/duck.js
+      const palette = {Body:'#f6c945', Head:'#f6c945', Wings:'#e8b42c', Bill:'#f08a24', Eyes:'#1b1b1b', Shine:'#ffffff', Feet:'#f08a24'};
+      loadModel(window.DUCK_GLB, 'duck', (m, name) =>
+        adopt(m, palette[name] || '#f6c945', {noWet:['Bill', 'Eyes', 'Shine', 'Feet'].includes(name), basic:name === 'Shine'}));
     }}),
   makeAnimal({name:'Cloud', kind:'sheep', pos:[1.6,0,1.5], face:-Math.PI/2 - 0.6, r:.7, h:1.55, center:[0,.85,0], waterproof:0, darken:.5, canShake:true, startWet:.1,
     mood:(w, a) => {
