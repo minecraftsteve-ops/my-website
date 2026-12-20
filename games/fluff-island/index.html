@@ -207,6 +207,17 @@ const SC = 1.5; // the one animal on stage is drawn bigger
 const TOON = new THREE.DataTexture(new Uint8Array([150,150,150, 215,215,215, 255,255,255]), 3, 1, THREE.RGBFormat);
 TOON.minFilter = TOON.magFilter = THREE.NearestFilter; TOON.generateMipmaps = false; TOON.needsUpdate = true;
 // parse a .glb embedded as base64 and hand each mesh (and its short name) to `each`
+// after a model loads: centre its eye pieces, remember where the eyes are (for looking at the cursor)
+// and where each pupil rests, so it can slide inside the eye
+function setupEyes(refs, eyes, hp, pupilRe, pupilMove){
+  centreEyes(eyes);
+  const white = eyes.find(m => m.name.startsWith('Eyes'));
+  white.geometry.computeBoundingBox();
+  refs.eyeCenter = white.geometry.boundingBox.getCenter(new THREE.Vector3()).add(white.position).add(hp.position);
+  refs.pupils = eyes.filter(m => pupilRe.test(m.name));
+  for (const m of refs.pupils) m.userData.home = m.position.clone();
+  refs.pupilMove = pupilMove;
+}
 function centreEyes(eyes){
   const white = eyes.find(m => m.name.startsWith('Eyes'));
   if (!white) return;
@@ -408,7 +419,7 @@ const animals = [
           if (/^(Eyes|Pupils|Shine)$/.test(name)) eyes.push(m);
         }
         else { adopt(m, hex); bendable(m); }      // Fur and Light: the body
-      }, () => centreEyes(eyes));
+      }, () => setupEyes(refs, eyes, hp, /^(Pupils|Shine)$/, 1));
     }}),
   makeAnimal({name:'Pond', kind:'duck', pos:[-1.2,0,1.8], face:-Math.PI/2 + 0.2, r:.55, h:1.3, center:[0,.55,0], waterproof:.6, darken:.82, canShake:false, startWet:.3,
     mood:w => w<.15 ? 'Wants a splash' : w<.6 ? 'Quacking happily' : 'Living its best life',
@@ -416,10 +427,13 @@ const animals = [
       // a round duckling modelled in Blender (models/duck.py), embedded in models/duck.js
       const palette = {Body:'#f6c945', Head:'#f6c945', Wings:'#e8b42c', Bill:'#f08a24', Eyes:'#1b1b1b', Shine:'#ffffff', Feet:'#f08a24'};
       const eyes = refs.eyes = [];
+      const hp = pivot('headPivot', [.36, .88, 0]);     // the head turns on the neck to follow the cursor
       loadModel(window.DUCK_GLB, 'duck', (m, name) => {
-        adopt(m, palette[name] || '#f6c945', {noWet:['Bill', 'Eyes', 'Shine', 'Feet'].includes(name), basic:name === 'Shine'});
+        const head = /^(Head|Bill|Eyes|Shine)$/.test(name);
+        if (head) m.position.sub(hp.position);
+        adopt(m, palette[name] || '#f6c945', {parent:head ? hp : undefined, noWet:['Bill', 'Eyes', 'Shine', 'Feet'].includes(name), basic:name === 'Shine'});
         if (/^(Eyes|Shine)$/.test(name)) eyes.push(m);
-      }, () => centreEyes(eyes));
+      }, () => setupEyes(refs, eyes, hp, /^(Eyes|Shine)$/, .4));   // its eyes are all pupil, so they only shift a little
     }}),
   makeAnimal({name:'Cloud', kind:'sheep', pos:[1.6,0,1.5], face:-Math.PI/2 - 0.6, r:.7, h:1.55, center:[0,.85,0], waterproof:0, darken:.5, canShake:true, startWet:.1,
     mood:(w, a) => {
@@ -470,7 +484,7 @@ const animals = [
           else { adopt(m, hex, {noWet}); if (name === 'Skin') bendable(m); }
         }
         sheep.wool = sheep.parts.filter(p => p.wool);
-        centreEyes(sheepEyes);   // so scaling them flat closes the eyes
+        setupEyes(refs, sheepEyes, hp, /^(Pupils|Shine)$/, .7);   // so scaling them flat closes the eyes, and the pupils can look around
       }, err => console.error('Could not load the sheep model', err));
     }}),
 ];
@@ -773,23 +787,22 @@ const shakeAngle = (env, x) => env ? SHAKE_BODY*env*Math.sin(t*SHAKE_SPEED - SHA
 // to one side (or up/down) the head turns the rest of the way
 const EYE_REACH_YAW = .35, EYE_REACH_PITCH = .25;   // how far the eyes alone can look
 const HEAD_MAX_YAW = .7, HEAD_MAX_PITCH = .35;      // how far the head will turn
-function updateLook(a, dt){
+function updateLook(a, dt, inner = a.refs.torsoBend.parent, eye = EYE_CENTER, breeze = true){
   const lk = a.look || (a.look = {yaw:0, pitch:0, pdy:0, pdz:0});
-  const inner = a.refs.torsoBend.parent;
   let target;
   if (pointerSeen){
     ray.setFromCamera(ndc, camera);
-    const eyeW = inner.localToWorld(EYE_CENTER.clone());
+    const eyeW = inner.localToWorld(eye.clone());
     const along = eyeW.sub(ray.ray.origin).dot(ray.ray.direction);
     target = ray.ray.at(Math.max(along, .5), new THREE.Vector3());
   } else target = camera.position.clone();
-  const d = inner.worldToLocal(target).sub(EYE_CENTER);
+  const d = inner.worldToLocal(target).sub(eye);
   const clamp = (v, m) => Math.max(-m, Math.min(m, v));
   const wantYaw = clamp(Math.atan2(-d.z, d.x), HEAD_MAX_YAW + .5);
   const wantPitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), HEAD_MAX_PITCH + .4);
   const beyond = (v, r) => Math.sign(v) * Math.max(0, Math.abs(v) - r);
   // in the fan's breeze the corgi forgets the cursor: chin up, swaying gently, eyes drifting up
-  const e = a.enjoy || 0;
+  const e = breeze ? (a.enjoy || 0) : 0;
   const headYaw = clamp(beyond(wantYaw, EYE_REACH_YAW), HEAD_MAX_YAW) * (1 - e) + Math.sin(t*1.3) * .14 * e;
   const headPitch = clamp(beyond(wantPitch, EYE_REACH_PITCH), HEAD_MAX_PITCH) * (1 - e) + .45 * e;
   const slow = 1 - Math.exp(-dt*5), fast = 1 - Math.exp(-dt*14);
@@ -801,6 +814,19 @@ function updateLook(a, dt){
   const wantShut = Math.min(1, Math.max(0, (e - .45) / .35));             // eyes drift shut once he settles into the breeze
   lk.shut = (lk.shut || 0) + (wantShut - (lk.shut || 0)) * (1 - Math.exp(-dt*4));
   lk.blink = a.blink || 0;
+  return lk;
+}
+
+// the cat, duck and sheep follow the cursor too: the pupils slide inside the eyes,
+// and the head turns the rest of the way. Returns the look, or null until the model has loaded
+function lookAtCursor(a, dt){
+  const r = a.refs;
+  if (!r.eyeCenter) return null;
+  const lk = updateLook(a, dt, r.headPivot.parent, r.eyeCenter, false);
+  for (const m of r.pupils){
+    const h = m.userData.home;
+    m.position.set(h.x, h.y + lk.pdy*r.pupilMove, h.z + lk.pdz*r.pupilMove);
+  }
   return lk;
 }
 
@@ -977,11 +1003,15 @@ function frame(){
       if (a.refs.eyes) closeEyes(a.refs.eyes, a.blink, .9);
       // shaking: the head wobbles on the neck and the tail rides along with the rump
       a.refs.headPivot.rotation.x = SHAKE_HEAD * a.shakeEnv * Math.sin(t*SHAKE_SPEED + .5);
+      const lk = lookAtCursor(a, dt);
+      if (lk){ a.refs.headPivot.rotation.y = lk.yaw; a.refs.headPivot.rotation.z = lk.pitch; }
       const tl = a.refs.tail, ta = shakeAngle(a.shakeEnv, -.66), ty = .82 - a.center.y;
       tl.position.set(-.66, a.center.y + ty*Math.cos(ta), ty*Math.sin(ta)); tl.rotation.x = ta;
     }
     if (a.kind === 'duck'){
       if (a.refs.eyes) closeEyes(a.refs.eyes, a.blink, .85);
+      const lk = lookAtCursor(a, dt);
+      if (lk){ a.refs.headPivot.rotation.y = lk.yaw; a.refs.headPivot.rotation.z = lk.pitch; }
       // float low in the pond, rocking gently, with ripples spreading out
       a.body.position.y = a.center.y - .25;
       a.body.rotation.x = Math.sin(t*1.1) * .03;
@@ -999,8 +1029,10 @@ function frame(){
       a.eat += ((wantEat ? 1 : 0) - a.eat) * (1 - Math.exp(-dt*3));
       const hp = a.refs.headPivot;
       hp.position.set(SHEEP_NECK[0] + a.eat*.12, SHEEP_NECK[1] - a.eat*.28, 0);
-      hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0) + .45*a.enjoy;   // chin up into the breeze
-      hp.rotation.y = Math.sin(t*1.3) * .14 * a.enjoy;
+      // follows the cursor, unless it's grazing or lost in the breeze
+      const lk = lookAtCursor(a, dt), free = (1 - a.eat) * (1 - a.enjoy);
+      hp.rotation.z = -.85*a.eat + (a.eat > .6 ? Math.sin(t*14)*.07 : 0) + .45*a.enjoy + (lk ? lk.pitch*free : 0);   // chin up into the breeze
+      hp.rotation.y = Math.sin(t*1.3) * .14 * a.enjoy + (lk ? lk.yaw*free : 0);
       // eyes drift shut once it settles into the breeze: the whites become a thin pale line
       const wantShut = Math.min(1, Math.max(0, (a.enjoy - .45) / .35));
       a.shut = (a.shut || 0) + (wantShut - (a.shut || 0)) * (1 - Math.exp(-dt*4));
