@@ -207,13 +207,38 @@ const SC = 1.5; // the one animal on stage is drawn bigger
 const TOON = new THREE.DataTexture(new Uint8Array([150,150,150, 215,215,215, 255,255,255]), 3, 1, THREE.RGBFormat);
 TOON.minFilter = TOON.magFilter = THREE.NearestFilter; TOON.generateMipmaps = false; TOON.needsUpdate = true;
 // parse a .glb embedded as base64 and hand each mesh (and its short name) to `each`
-function loadModel(b64, label, each){
+function centreEyes(eyes){
+  const white = eyes.find(m => m.name.startsWith('Eyes'));
+  if (!white) return;
+  white.geometry.computeBoundingBox();
+  const mid = (white.geometry.boundingBox.min.y + white.geometry.boundingBox.max.y) / 2;
+  for (const m of eyes){ m.geometry.translate(0, -mid, 0); m.position.y += mid; }
+}
+// close the eyes: 0 open, 1 shut. `flat` is how far the whites close (a thin line is left)
+function closeEyes(eyes, shut, flat){
+  for (const m of eyes){
+    m.scale.y = Math.max(.001, 1 - (/^Eyes/.test(m.name) ? flat : 1)*shut);
+    m.visible = m.scale.y > .02;
+  }
+}
+// every few seconds a quick blink, and now and then a double blink
+const BLINK_TIME = .18;
+function blinkAmount(a, dt){
+  a.blinkClock = (a.blinkClock || 0) + dt;
+  if (a.nextBlink === undefined) a.nextBlink = 1 + Math.random()*3;
+  if (a.blinkClock >= a.nextBlink + BLINK_TIME)
+    a.nextBlink = a.blinkClock + (Math.random() < .2 ? .1 : 2 + Math.random()*4);
+  const p = (a.blinkClock - a.nextBlink) / BLINK_TIME;
+  return p > 0 && p < 1 ? Math.min(1, 1.5*Math.sin(Math.PI*p)) : 0;
+}
+function loadModel(b64, label, each, done){
   if (!b64 || !THREE.GLTFLoader) return;
   const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   new THREE.GLTFLoader().parse(bytes.buffer, '', gltf => {
     const meshes = [];
     gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
     for (const m of meshes) each(m, m.name.split(/[._]/)[0]);
+    if (done) done();
   }, err => console.error('Could not load the ' + label + ' model', err));
 }
 function makeAnimal(def){
@@ -347,27 +372,32 @@ const animals = [
     }}),
   makeAnimal({name:'Pepper', kind:'cat', pos:[1.9,0,-1.3], face:-Math.PI/2 - 0.6, r:.55, h:1.45, center:[0,.7,0], waterproof:0, canShake:true, startWet:0,
     mood:w => w<.08 ? 'Purring' : w<.4 ? 'Suspicious' : 'Absolutely furious',
-    build(add, pivot, limb, adopt){
+    build(add, pivot, limb, adopt, refs){
       // a grey cat modelled in Blender (models/cat.py), embedded in models/cat.js
       const fur = '#6f7480';   // the cartoon shading lightens colours, so start a bit darker
       const earR = pivot('earR', [.60, 1.30, .17]), earL = pivot('earL', [.60, 1.30, -.17]);
       const tail = pivot('tail', [-.66, .82, 0]);
       const palette = {Fur:fur, Head:fur, Tail:fur, EarR:fur, EarL:fur, Light:'#d7d9de', Muzzle:'#d7d9de',
         EarInnerR:'#e7a3ad', EarInnerL:'#e7a3ad', Eyes:'#8cc84b', Pupils:'#151515', Shine:'#ffffff', Nose:'#e58a9a'};
+      const eyes = refs.eyes = [];
       loadModel(window.CAT_GLB, 'cat', (m, name) => {
         const hex = palette[name] || fur;
         if (/^Ear/.test(name)){ m.position.set(0, 0, 0); adopt(m, hex, {parent:name.endsWith('R') ? earR : earL}); }
         else if (name === 'Tail'){ m.position.set(0, 0, 0); adopt(m, hex, {parent:tail}); }
         else adopt(m, hex, {noWet:['Eyes', 'Pupils', 'Shine', 'Nose'].includes(name), basic:name === 'Shine'});
-      });
+        if (/^(Eyes|Pupils|Shine)$/.test(name)) eyes.push(m);
+      }, () => centreEyes(eyes));
     }}),
   makeAnimal({name:'Pond', kind:'duck', pos:[-1.2,0,1.8], face:-Math.PI/2 + 0.2, r:.55, h:1.3, center:[0,.55,0], waterproof:.6, darken:.82, canShake:false, startWet:.3,
     mood:w => w<.15 ? 'Wants a splash' : w<.6 ? 'Quacking happily' : 'Living its best life',
-    build(add, pivot, limb, adopt){
+    build(add, pivot, limb, adopt, refs){
       // a round duckling modelled in Blender (models/duck.py), embedded in models/duck.js
       const palette = {Body:'#f6c945', Head:'#f6c945', Wings:'#e8b42c', Bill:'#f08a24', Eyes:'#1b1b1b', Shine:'#ffffff', Feet:'#f08a24'};
-      loadModel(window.DUCK_GLB, 'duck', (m, name) =>
-        adopt(m, palette[name] || '#f6c945', {noWet:['Bill', 'Eyes', 'Shine', 'Feet'].includes(name), basic:name === 'Shine'}));
+      const eyes = refs.eyes = [];
+      loadModel(window.DUCK_GLB, 'duck', (m, name) => {
+        adopt(m, palette[name] || '#f6c945', {noWet:['Bill', 'Eyes', 'Shine', 'Feet'].includes(name), basic:name === 'Shine'});
+        if (/^(Eyes|Shine)$/.test(name)) eyes.push(m);
+      }, () => centreEyes(eyes));
     }}),
   makeAnimal({name:'Cloud', kind:'sheep', pos:[1.6,0,1.5], face:-Math.PI/2 - 0.6, r:.7, h:1.55, center:[0,.85,0], waterproof:0, darken:.5, canShake:true, startWet:.1,
     mood:(w, a) => {
@@ -418,11 +448,7 @@ const animals = [
           else { adopt(m, hex, {noWet}); if (name === 'Skin') bendable(m); }
         }
         sheep.wool = sheep.parts.filter(p => p.wool);
-        // move the eye pieces' origin onto the eyes' middle line, so scaling them flat closes the eyes
-        const white = sheepEyes.find(m => m.name.startsWith('Eyes')).geometry;
-        white.computeBoundingBox();
-        const mid = (white.boundingBox.min.y + white.boundingBox.max.y) / 2;
-        for (const m of sheepEyes){ m.geometry.translate(0, -mid, 0); m.position.y += mid; }
+        centreEyes(sheepEyes);   // so scaling them flat closes the eyes
       }, err => console.error('Could not load the sheep model', err));
     }}),
 ];
@@ -678,7 +704,7 @@ const EYE_CENTER = new THREE.Vector3(1.09, .94, 0);
 // {pdy, pdz} slides the pupils inside the eyes. env is the shake strength (0..1).
 function deformDog(meshes, t, env, cy, look){
   const roll = env !== 0;
-  const {yaw, pitch, pdy, pdz} = look, shut = look.shut || 0;
+  const {yaw, pitch, pdy, pdz} = look, shut = Math.max(look.shut || 0, look.blink || 0);
   const key = [roll ? t : 0, yaw, pitch, pdy, pdz, shut].map(v => v.toFixed(3)).join();
   const headRoll = SHAKE_HEAD * env * Math.sin(t*SHAKE_SPEED + .5);
   for (const m of meshes){
@@ -752,6 +778,7 @@ function updateLook(a, dt){
   lk.pdy += (eyePitch * .025 * (1 - e) + .02 * e - lk.pdy) * fast;
   const wantShut = Math.min(1, Math.max(0, (e - .45) / .35));             // eyes drift shut once he settles into the breeze
   lk.shut = (lk.shut || 0) + (wantShut - (lk.shut || 0)) * (1 - Math.exp(-dt*4));
+  lk.blink = a.blink || 0;
   return lk;
 }
 
@@ -858,6 +885,7 @@ function frame(){
     // standing in the fan's breeze: lift the head and enjoy it (not while shaking)
     const breezy = a.wind > .05 && a.shakeT <= 0 && (a.kind === 'dog' || a.kind === 'sheep');
     a.enjoy = (a.enjoy || 0) + ((breezy ? 1 : 0) - (a.enjoy || 0)) * (1 - Math.exp(-dt*(breezy ? 3 : 1.5)));
+    a.blink = blinkAmount(a, dt);
 
     // shake off water
     if (a.canShake && a.wet > .45 && a.hits === 0 && a.shakeT <= 0 && Math.random() < dt*.3) a.shakeT = .9;
@@ -924,8 +952,10 @@ function frame(){
     if (a.kind === 'cat'){
       const flat = Math.min(1, w*2) * .9;
       a.refs.earR.rotation.x = .3 + flat; a.refs.earL.rotation.x = -.3 - flat;
+      if (a.refs.eyes) closeEyes(a.refs.eyes, a.blink, .9);
     }
     if (a.kind === 'duck'){
+      if (a.refs.eyes) closeEyes(a.refs.eyes, a.blink, .85);
       // float low in the pond, rocking gently, with ripples spreading out
       a.body.position.y = a.center.y - .25;
       a.body.rotation.x = Math.sin(t*1.1) * .03;
@@ -948,11 +978,7 @@ function frame(){
       // eyes drift shut once it settles into the breeze: the whites become a thin pale line
       const wantShut = Math.min(1, Math.max(0, (a.enjoy - .45) / .35));
       a.shut = (a.shut || 0) + (wantShut - (a.shut || 0)) * (1 - Math.exp(-dt*4));
-      for (const m of a.refs.eyes){
-        const flat = /^Eyes/.test(m.name) ? .88 : 1;
-        m.scale.y = Math.max(.001, 1 - flat*a.shut);
-        m.visible = m.scale.y > .02;
-      }
+      closeEyes(a.refs.eyes, Math.max(a.shut, a.blink), .88);
       hp.rotation.x = SHAKE_HEAD * a.shakeEnv * Math.sin(t*SHAKE_SPEED + .5);   // head shakes like the dog's
       const tl = a.refs.tail, ta = shakeAngle(a.shakeEnv, -.66), ty = .98 - a.center.y;
       tl.position.set(-.66, a.center.y + ty*Math.cos(ta), ty*Math.sin(ta)); tl.rotation.x = ta;
