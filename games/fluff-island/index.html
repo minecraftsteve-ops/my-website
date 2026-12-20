@@ -46,7 +46,6 @@ body{background:var(--tile);color:var(--ink);font-family:var(--body);overflow:hi
 .tools .shower[aria-pressed="true"]{background:var(--water);border-color:var(--water);color:#fff}
 .tools .fan[aria-pressed="true"]{background:var(--air);border-color:var(--air);color:#3a2300}
 .tools .shears[aria-pressed="true"]{background:#7d4fc4;border-color:#7d4fc4;color:#fff}
-.tools .comb[aria-pressed="true"]{background:#d4618a;border-color:#d4618a;color:#fff}
 .tools .sep{width:1px;background:var(--line);margin:4px 2px}
 .hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));
   font-size:12px;color:var(--muted);background:var(--panel);padding:4px 10px;border-radius:999px;white-space:nowrap;
@@ -75,12 +74,11 @@ body{margin:0;font-size:14px}
     <div class="list" id="list"></div>
   </section>
   <a class="back" id="back" href="../../#games" hidden>← Back</a>
-  <div class="hint" id="hint">Hold down to use a tool · keys 1, 2, 3 (shears or comb), arrows</div>
+  <div class="hint" id="hint">Hold down to use a tool · keys 1, 2, 3 (shears), arrows</div>
   <div class="tools" role="toolbar" aria-label="Tools">
     <button id="t-shower" class="shower" aria-pressed="true">Shower</button>
     <button id="t-fan" class="fan" aria-pressed="false">Fan</button>
     <button id="t-shears" class="shears" aria-pressed="false" hidden>Shears</button>
-    <button id="t-comb" class="comb" aria-pressed="false" hidden>Comb</button>
     <span class="sep" aria-hidden="true"></span>
     <button id="rot-l" aria-label="Turn platform left">◀ Turn</button>
     <button id="rot-r" aria-label="Turn platform right">Turn ▶</button>
@@ -297,7 +295,6 @@ function makeAnimal(def){
   g.position.set(0, 0, 0); g.rotation.y = def.face; g.scale.setScalar(SC); g.visible = false;
   platform.add(g);
   return Object.assign({g, body, parts, refs, puddle, grassBlades, wool:parts.filter(p => p.wool),
-    tufts:parts.filter(p => p.mesh.userData.messyQ), lastComb:-10, combPt:null, neat:0, combing:false,
     wet:def.startWet, hits:0, wind:0, shakeT:0, poof:0, eat:0, lastCut:-10, woolPct:1,
     world:new THREE.Vector3()}, def, {r:def.r*SC, h:def.h*SC, center:new THREE.Vector3(...def.center)});
 }
@@ -349,49 +346,12 @@ const animals = [
       }, err => console.error('Could not load the corgi model', err));
     }}),
   makeAnimal({name:'Pepper', kind:'cat', pos:[1.9,0,-1.3], face:-Math.PI/2 - 0.6, r:.55, h:1.45, center:[0,.7,0], waterproof:0, canShake:true, startWet:0,
-    mood:(w, a) => {
-      if (w >= .08) return w<.4 ? 'Suspicious' : 'Absolutely furious';
-      const neat = Math.round(a.neat*100);
-      if (a.combing) return `Purring loudly · fur ${neat}% neat`;
-      if (a.neat > .85) return 'Silky smooth and proud';
-      if (a.neat < .3) return 'Scruffy, needs a comb';
-      return `Purring · fur ${neat}% neat`;
-    },
+    mood:w => w<.08 ? 'Purring' : w<.4 ? 'Suspicious' : 'Absolutely furious',
     build(add, pivot, limb, adopt){
       // a grey cat modelled in Blender (models/cat.py), embedded in models/cat.js
       const fur = '#6f7480';   // the cartoon shading lightens colours, so start a bit darker
       const earR = pivot('earR', [.60, 1.30, .17]), earL = pivot('earL', [.60, 1.30, -.17]);
       const tail = pivot('tail', [-.66, .82, 0]);
-      // soft locks of fur on the back and sides: ruffled every which way until they're combed flat.
-      // Each lock is a flat, tapered, slightly curled strip, so combed fur lies smooth like a real coat
-      const lock = (() => {
-        const g = new THREE.SphereGeometry(1, 10, 8).translate(0, 1, 0), p = g.attributes.position;
-        for (let i = 0; i < p.count; i++){
-          const t = p.getY(i) / 2, taper = 1 - .45*t;            // 0 at the root, 1 at the (rounded) tip
-          p.setXYZ(i, p.getX(i)*.022*taper + .03*t*t, p.getY(i)*.07, p.getZ(i)*.075*taper);
-        }
-        g.computeVertexNormals();
-        return g;
-      })();
-      // a rotation that points a lock along `len`, with its flat side facing `flat`
-      const aim = (len, flat) => {
-        const y = len.clone().normalize(), x = flat.clone().addScaledVector(y, -flat.dot(y)).normalize();
-        return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
-      };
-      const shades = [fur, '#7b808b', '#646974'];
-      const rows = [-.15, .6, 1.2, 1.57, 1.94, 2.54, 3.29];          // around the body, from one side over the top to the other
-      for (let i = 0; i < rows.length*7; i++){
-        const x = -.52 + (i % 7)*.15 + (Math.random()-.5)*.06;
-        const ang = rows[Math.floor(i/7)] + (Math.random()-.5)*.2;
-        const n = new THREE.Vector3(0, Math.sin(ang), Math.cos(ang));
-        const m = add(lock, shades[i % 3], [x, .72 + n.y*.33, n.z*.38], {toon:true});
-        m.scale.setScalar(.85 + Math.random()*.35);
-        const messy = n.clone().add(new THREE.Vector3(-.35 + (Math.random()-.5)*1.1, (Math.random()-.5)*.5, (Math.random()-.5)*.5));   // ruffled, but still mostly growing backwards
-        const side = new THREE.Vector3((Math.random()-.5), (Math.random()-.5), (Math.random()-.5));
-        m.userData = {messyQ:aim(messy, side.lengthSq() > .01 ? side : n),
-          smoothQ:aim(new THREE.Vector3(-1, n.y*.15, n.z*.15), n),       // lies back along the body, flat against it
-          mess:1, baseScale:m.scale.clone()};
-      }
       const palette = {Fur:fur, Head:fur, Tail:fur, EarR:fur, EarL:fur, Light:'#d7d9de', Muzzle:'#d7d9de',
         EarInnerR:'#e7a3ad', EarInnerL:'#e7a3ad', Eyes:'#8cc84b', Pupils:'#151515', Shine:'#ffffff', Nose:'#e58a9a'};
       loadModel(window.CAT_GLB, 'cat', (m, name) => {
@@ -560,16 +520,6 @@ const shearPin = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .08, 12), s
 shears.traverse(o => o.castShadow = true);
 shears.visible = false; scene.add(shears);
 
-// comb: a pink comb with a row of teeth
-const comb = new THREE.Group();
-const combMat = new THREE.MeshStandardMaterial({color:'#e2739a', roughness:.45});
-const combSpine = new THREE.Mesh(new THREE.BoxGeometry(.8, .12, .05), combMat); combSpine.position.y = .1; comb.add(combSpine);
-for (let i = 0; i < 14; i++){
-  const tooth = new THREE.Mesh(new THREE.BoxGeometry(.025, .2, .035), combMat);
-  tooth.position.set(-.36 + i*.055, -.05, 0); comb.add(tooth);
-}
-comb.traverse(o => o.castShadow = true);
-comb.visible = false; scene.add(comb);
 
 // falling wool clumps
 const clumps = [];
@@ -645,11 +595,9 @@ canvas.addEventListener('pointerdown', e => { aim(e); spraying = true; canvas.se
 const stop = () => { spraying = false; };
 canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop);
 
-const bShower = document.getElementById('t-shower'), bFan = document.getElementById('t-fan'), bShears = document.getElementById('t-shears'), bComb = document.getElementById('t-comb');
+const bShower = document.getElementById('t-shower'), bFan = document.getElementById('t-fan'), bShears = document.getElementById('t-shears');
 function setTool(t){
   if (t === 'shears' && cur.kind !== 'sheep') return;
-  if (t === 'comb' && cur.kind !== 'cat') return;
-  bComb.setAttribute('aria-pressed', t === 'comb');
   tool = t;
   bShower.setAttribute('aria-pressed', t === 'shower');
   bFan.setAttribute('aria-pressed', t === 'fan');
@@ -659,19 +607,17 @@ function setTool(t){
 bShower.onclick = () => setTool('shower');
 bFan.onclick = () => setTool('fan');
 bShears.onclick = () => setTool('shears');
-bComb.onclick = () => setTool('comb');
 document.getElementById('rot-l').onclick = () => platformTarget -= Math.PI/4;
 document.getElementById('rot-r').onclick = () => platformTarget += Math.PI/4;
 document.getElementById('reset').onclick = () => {
   cur.wet = cur.startWet; cur.shakeT = 0; cur.poof = 0;
   for (const p of cur.wool) p.grow = 1;
   for (const b of cur.grassBlades) b.scale.y = 1;
-  for (const p of cur.tufts) p.mesh.userData.mess = 1;
 };
 window.addEventListener('keydown', e => {
   if (e.key === '1') setTool('shower');
   else if (e.key === '2') setTool('fan');
-  else if (e.key === '3') setTool(cur.kind === 'cat' ? 'comb' : 'shears');
+  else if (e.key === '3') setTool('shears');
   else if (e.key === 'ArrowLeft') platformTarget -= Math.PI/4;
   else if (e.key === 'ArrowRight') platformTarget += Math.PI/4;
   else if (e.key === ' ' && e.target === document.body){ keySpray = true; e.preventDefault(); }
@@ -706,8 +652,7 @@ function setAnimal(i){
   cur.g.visible = true;
   animals.forEach((a, j) => { hudRows[j].row.hidden = a !== cur; chips[j].setAttribute('aria-pressed', a === cur); });
   bShears.hidden = cur.kind !== 'sheep';
-  bComb.hidden = cur.kind !== 'cat';
-  if ((tool === 'shears' && cur.kind !== 'sheep') || (tool === 'comb' && cur.kind !== 'cat')) setTool('shower');
+  if (tool === 'shears' && cur.kind !== 'sheep') setTool('shower');
 }
 let hudT = 0;
 
@@ -828,7 +773,7 @@ function frame(){
   for (const a of shown){ a.g.getWorldPosition(a.world); a.hits = 0; a.wind = 0; }
 
   marker.position.set(target.x, .02, target.z);
-  marker.visible = tool !== 'shears' && tool !== 'comb';
+  marker.visible = tool !== 'shears';
   marker.material.opacity = active ? .9 : .5;
 
   // shower
@@ -897,33 +842,6 @@ function frame(){
         }
       }
     }
-  }
-  // comb: stroke it across the cat to lay the tufts flat
-  comb.visible = tool === 'comb';
-  if (tool === 'comb'){
-    ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(cur.parts.map(p => p.mesh))[0];
-    const spot = hit ? hit.point.clone() : new THREE.Vector3(target.x, 1.1*SC, target.z);
-    const toCam = camera.position.clone().sub(spot).normalize();
-    spot.addScaledVector(toCam, .25); spot.y += .12;
-    const prev = comb.position.clone();
-    comb.position.lerp(spot, 1 - Math.exp(-dt*18));
-    comb.rotation.set(0, 0, THREE.MathUtils.clamp((prev.x - comb.position.x)*6, -.4, .4));
-    if (active && hit){
-      const moved = cur.combPt ? cur.combPt.distanceTo(hit.point) : 0;
-      cur.combPt = hit.point.clone();
-      if (moved > .005 && moved < .6){
-        cur.lastComb = t;
-        const wp = new THREE.Vector3();
-        for (const p of cur.tufts){
-          p.mesh.getWorldPosition(wp);
-          if (wp.distanceTo(hit.point) < .4*SC){
-            const u = p.mesh.userData;
-            u.mess = Math.max(0, u.mess - moved*3);
-          }
-        }
-      }
-    } else cur.combPt = null;
   }
   stepClumps(dt, blowing);
 
@@ -1006,18 +924,6 @@ function frame(){
     if (a.kind === 'cat'){
       const flat = Math.min(1, w*2) * .9;
       a.refs.earR.rotation.x = .3 + flat; a.refs.earL.rotation.x = -.3 - flat;
-      // tufts: wind and shaking mess them up, the comb lays them flat, water plasters them down
-      let messSum = 0;
-      for (const p of a.tufts){
-        const u = p.mesh.userData;
-        u.mess = Math.min(1, u.mess + a.wind*dt*.35 + (a.shakeT > 0 ? dt*.5 : 0));
-        messSum += u.mess;
-        const look = u.mess * (1 - w*.8);
-        p.mesh.quaternion.copy(u.smoothQ).slerp(u.messyQ, look);
-        p.mesh.scale.copy(u.baseScale).multiplyScalar(.75 + .25*look);   // combed fur stays as a sleek coat
-      }
-      a.neat = 1 - messSum / a.tufts.length;
-      a.combing = t - a.lastComb < .8;
     }
     if (a.kind === 'duck'){
       // float low in the pond, rocking gently, with ripples spreading out
