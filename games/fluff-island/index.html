@@ -362,17 +362,35 @@ const animals = [
       const fur = '#6f7480';   // the cartoon shading lightens colours, so start a bit darker
       const earR = pivot('earR', [.60, 1.30, .17]), earL = pivot('earL', [.60, 1.30, -.17]);
       const tail = pivot('tail', [-.66, .82, 0]);
-      // scruffy tufts that stick out every which way until they're combed flat
-      const UP = new THREE.Vector3(0, 1, 0);
-      for (let i = 0; i < 24; i++){
-        const x = -.55 + (i % 6)*.18 + (Math.random()-.5)*.06;
-        const ang = -.35 + Math.floor(i/6)*.9 + (Math.random()-.5)*.3;
+      // soft locks of fur on the back and sides: ruffled every which way until they're combed flat.
+      // Each lock is a flat, tapered, slightly curled strip, so combed fur lies smooth like a real coat
+      const lock = (() => {
+        const g = new THREE.SphereGeometry(1, 10, 8).translate(0, 1, 0), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++){
+          const t = p.getY(i) / 2, taper = 1 - .45*t;            // 0 at the root, 1 at the (rounded) tip
+          p.setXYZ(i, p.getX(i)*.022*taper + .03*t*t, p.getY(i)*.07, p.getZ(i)*.075*taper);
+        }
+        g.computeVertexNormals();
+        return g;
+      })();
+      // a rotation that points a lock along `len`, with its flat side facing `flat`
+      const aim = (len, flat) => {
+        const y = len.clone().normalize(), x = flat.clone().addScaledVector(y, -flat.dot(y)).normalize();
+        return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
+      };
+      const shades = [fur, '#7b808b', '#646974'];
+      const rows = [-.15, .6, 1.2, 1.57, 1.94, 2.54, 3.29];          // around the body, from one side over the top to the other
+      for (let i = 0; i < rows.length*7; i++){
+        const x = -.52 + (i % 7)*.15 + (Math.random()-.5)*.06;
+        const ang = rows[Math.floor(i/7)] + (Math.random()-.5)*.2;
         const n = new THREE.Vector3(0, Math.sin(ang), Math.cos(ang));
-        const m = add(Cone(.06,.2), '#5f646f', [x, .72 + n.y*.37, n.z*.42], {toon:true});   // a shade darker so they show
-        const messy = n.clone().add(new THREE.Vector3((Math.random()-.5)*1.2, (Math.random()-.5)*.6, (Math.random()-.5)*.6)).normalize();
-        const smooth = new THREE.Vector3(-1, n.y*.04, n.z*.04).normalize();   // lies flat back along the body
-        m.userData = {messyQ:new THREE.Quaternion().setFromUnitVectors(UP, messy),
-          smoothQ:new THREE.Quaternion().setFromUnitVectors(UP, smooth), mess:1, baseScale:m.scale.clone()};
+        const m = add(lock, shades[i % 3], [x, .72 + n.y*.33, n.z*.38], {toon:true});
+        m.scale.setScalar(.85 + Math.random()*.35);
+        const messy = n.clone().add(new THREE.Vector3(-.35 + (Math.random()-.5)*1.1, (Math.random()-.5)*.5, (Math.random()-.5)*.5));   // ruffled, but still mostly growing backwards
+        const side = new THREE.Vector3((Math.random()-.5), (Math.random()-.5), (Math.random()-.5));
+        m.userData = {messyQ:aim(messy, side.lengthSq() > .01 ? side : n),
+          smoothQ:aim(new THREE.Vector3(-1, n.y*.15, n.z*.15), n),       // lies back along the body, flat against it
+          mess:1, baseScale:m.scale.clone()};
       }
       const palette = {Fur:fur, Head:fur, Tail:fur, EarR:fur, EarL:fur, Light:'#d7d9de', Muzzle:'#d7d9de',
         EarInnerR:'#e7a3ad', EarInnerL:'#e7a3ad', Eyes:'#8cc84b', Pupils:'#151515', Shine:'#ffffff', Nose:'#e58a9a'};
@@ -996,7 +1014,7 @@ function frame(){
         messSum += u.mess;
         const look = u.mess * (1 - w*.8);
         p.mesh.quaternion.copy(u.smoothQ).slerp(u.messyQ, look);
-        p.mesh.scale.copy(u.baseScale).multiplyScalar(.4 + .6*look);
+        p.mesh.scale.copy(u.baseScale).multiplyScalar(.75 + .25*look);   // combed fur stays as a sleek coat
       }
       a.neat = 1 - messSum / a.tufts.length;
       a.combing = t - a.lastComb < .8;
