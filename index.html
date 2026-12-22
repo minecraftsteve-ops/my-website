@@ -127,20 +127,37 @@
 
     <div class="wrap">
       <section class="account" aria-label="Your account">
+        <p id="account-loading" class="hint">Loading your account…</p>
+
+        <div id="account-guest" hidden>
+          <div class="account-card">
+            <p>Sign in to save your game progress on any device.</p>
+            <button id="signin" class="btn" type="button">Sign in with Google</button>
+          </div>
+          <p id="signin-error" class="error" role="alert"></p>
+        </div>
+
         <form id="account-form" novalidate hidden>
-          <label id="username-label" for="username">Pick a username to make your account</label>
+          <label id="username-label" for="username">Pick a username</label>
           <div class="account-row">
             <input id="username" name="username" type="text" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint username-error">
             <button id="account-submit" class="btn" type="submit">Create account</button>
-            <button id="account-cancel" class="btn quiet" type="button" hidden>Cancel</button>
+            <button id="account-cancel" class="btn quiet" type="button">Cancel</button>
           </div>
-          <p id="username-hint" class="hint">3 to 16 letters, numbers or underscores. Saved in this browser only.</p>
+          <p id="username-hint" class="hint">3 to 16 letters, numbers or underscores. Don't use your real name.</p>
           <p id="username-error" class="error" role="alert"></p>
         </form>
+
         <div id="account-card" class="account-card" hidden>
           <span id="account-avatar" class="avatar" aria-hidden="true"></span>
           <p>Playing as <strong id="account-name"></strong></p>
           <button id="account-change" class="btn quiet" type="button">Change username</button>
+          <button id="signout" class="btn quiet" type="button">Sign out</button>
+        </div>
+
+        <div id="account-error" class="account-card" hidden>
+          <p>Couldn't load accounts. You can still play.</p>
+          <button id="account-retry" class="btn quiet" type="button">Try again</button>
         </div>
       </section>
 
@@ -159,8 +176,7 @@
 
   <footer>© 2026 Steven Zhu</footer>
 
-  <script src="js/account.js"></script>
-  <script src="js/account-ui.js"></script>
   <script src="js/main.js"></script>
+  <script type="module" src="js/account-ui.js"></script>
 </body>
 </html>

@@ -1,50 +1,79 @@
-// The account box on the Games page: pick a username, or see and change the one you have.
-{
-  const form = document.getElementById('account-form');
-  const input = document.getElementById('username');
-  const error = document.getElementById('username-error');
-  const label = document.getElementById('username-label');
-  const submit = document.getElementById('account-submit');
-  const cancel = document.getElementById('account-cancel');
-  const card = document.getElementById('account-card');
-  const change = document.getElementById('account-change');
+// The account box on the Games page: sign in, pick a username, or see the account you're using.
+const $ = id => document.getElementById(id);
+const boxes = { loading: $('account-loading'), guest: $('account-guest'), form: $('account-form'), ready: $('account-card'), error: $('account-error') };
+const input = $('username'), nameError = $('username-error'), signInError = $('signin-error');
+let Account, state = { status: 'loading' }, editing = false;
 
-  function showError(message) {
-    error.textContent = message;
-    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+function showNameError(message) {
+  nameError.textContent = message;
+  input.setAttribute('aria-invalid', message ? 'true' : 'false');
+}
+
+function render() {
+  const show = state.status === 'new' || editing ? 'form' : state.status;
+  for (const [name, el] of Object.entries(boxes)) el.hidden = name !== show;
+  $('username-label').textContent = editing ? 'Change your username' : "You're signed in! Now pick a username";
+  $('account-submit').textContent = editing ? 'Save' : 'Create account';
+  $('account-cancel').textContent = editing ? 'Cancel' : 'Sign out';
+  if (state.status === 'ready') {
+    $('account-name').textContent = state.username;
+    $('account-avatar').textContent = state.username[0].toUpperCase();
   }
+}
 
-  function render(editing = false) {
-    const account = Account.get();
-    form.hidden = !!account && !editing;
-    card.hidden = !form.hidden;
-    cancel.hidden = !account;
-    label.textContent = account ? 'Change your username' : 'Pick a username to make your account';
-    submit.textContent = account ? 'Save' : 'Create account';
-    input.value = account ? account.username : '';
-    showError('');
-    if (account) {
-      document.getElementById('account-name').textContent = account.username;
-      document.getElementById('account-avatar').textContent = account.username[0].toUpperCase();
-    }
-  }
+function openForm(value) {
+  input.value = value;
+  showNameError('');
+}
 
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    try {
-      Account.save(input.value);
-      render();
-      change.focus();
-    } catch (err) {
-      showError(err.message);
-      input.focus();
-    }
-  });
-  input.addEventListener('input', () => showError(''));
-  change.addEventListener('click', () => { render(true); input.focus(); input.select(); });
-  cancel.addEventListener('click', () => { render(); change.focus(); });
-  // keep other open tabs of the site in step
-  window.addEventListener('storage', e => { if (e.key === Account.KEY || e.key === null) render(); });
-
+function onAccount(next) {
+  const before = state.status;
+  state = next;
+  if (state.status !== 'ready') editing = false;
+  if (state.status === 'new' && before !== 'new') openForm('');
   render();
+}
+
+$('signin').addEventListener('click', async () => {
+  signInError.textContent = '';
+  try { await Account.signIn(); } catch (err) { signInError.textContent = err.message; }
+});
+
+$('account-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('account-submit').disabled) return;
+  $('account-submit').disabled = true;
+  showNameError('');
+  try {
+    await Account.setUsername(input.value);
+    editing = false;
+    render();
+    $('account-change').focus();
+  } catch (err) {
+    showNameError(err.message);
+    input.focus();
+  } finally {
+    $('account-submit').disabled = false;
+  }
+});
+
+input.addEventListener('input', () => showNameError(''));
+$('account-change').addEventListener('click', () => { editing = true; openForm(state.username); render(); input.focus(); input.select(); });
+$('account-cancel').addEventListener('click', () => {
+  if (!editing) return Account.signOut();
+  editing = false;
+  render();
+  $('account-change').focus();
+});
+$('signout').addEventListener('click', () => Account.signOut());
+$('account-retry').addEventListener('click', () => Account ? Account.retry() : location.reload());
+
+// loaded this way so the rest of the page still works where Google is blocked, such as some schools
+render();
+try {
+  Account = await import('./account.js');
+  Account.onChange(onAccount);
+} catch (err) {
+  console.error('Could not load accounts', err);
+  onAccount({ status: 'error' });
 }

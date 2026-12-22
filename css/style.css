@@ -221,7 +221,8 @@ nav .inner {
   border-radius: 999px;
 }
 .account input[aria-invalid="true"] { border-color: #c03a64; }
-.account .hint { margin-top: 10px; font-size: 0.92rem; color: var(--muted); }
+.account .hint { font-size: 0.92rem; color: var(--muted); }
+.account form .hint { margin-top: 10px; }
 .account .error { font-size: 0.95rem; font-weight: 600; color: #b8335c; }
 .btn {
   min-height: 44px;
@@ -234,6 +235,7 @@ nav .inner {
   border-radius: 999px;
   cursor: pointer;
 }
+.btn:disabled { opacity: .6; cursor: default; }
 .btn.quiet { color: var(--text); background: #fbefe8; }
 .account input:focus-visible, .btn:focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; }
 .account-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }

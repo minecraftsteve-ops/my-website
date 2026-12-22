@@ -1,0 +1,52 @@
+rules_version = '2';
+
+// Who can read and change what in the database. This file is a copy for safekeeping:
+// the rules only take effect once pasted into Firebase (Firestore > Rules > Publish).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMe(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // a player's profile: only they can see or change it
+    match /users/{uid} {
+      allow get: if isMe(uid);
+      allow create: if isMe(uid) && validProfile(uid) && request.resource.data.created == request.time;
+      allow update: if isMe(uid) && validProfile(uid) && request.resource.data.created == resource.data.created;
+
+      function validProfile(uid) {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['username', 'created'])
+          && d.username is string
+          && d.username.matches('^[A-Za-z0-9_]{3,16}$')
+          // the name has to be claimed by this same player
+          && getAfter(/databases/$(database)/documents/usernames/$(d.username.lower())).data.uid == uid;
+      }
+
+      // one save per game: only that player can read or write it
+      match /saves/{game} {
+        allow get, delete: if isMe(uid);
+        allow create, update: if isMe(uid)
+          && game.matches('^[a-z0-9-]{1,40}$')
+          && request.resource.data.keys().hasOnly(['data', 'updated'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 100000
+          && request.resource.data.updated == request.time;
+      }
+    }
+
+    // who owns each username (in lowercase), so two players can't have the same one
+    match /usernames/{name} {
+      function myNameAfter() {
+        return getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username.lower();
+      }
+      allow get: if request.auth != null;
+      allow create: if isMe(request.resource.data.uid)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && myNameAfter() == name;
+      // a name is only given up by switching to another one
+      allow delete: if isMe(resource.data.uid) && myNameAfter() != name;
+    }
+  }
+}
