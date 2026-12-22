@@ -194,6 +194,60 @@ nav .inner {
   white-space: nowrap;
 }
 
+/* ---------- Account (on the Games page) ---------- */
+.account {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 20px 24px;
+  margin: 0 0 16px;
+  box-shadow: 0 8px 28px #2e2a3b0a;
+}
+.account [hidden] { display: none; }
+.account p { margin: 0; }
+.account label { display: block; font-family: "Fredoka", sans-serif; font-size: 1.15rem; margin-bottom: 10px; }
+.account-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.account input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 340px;
+  min-height: 44px;
+  padding: 8px 18px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--border);
+  border-radius: 999px;
+}
+.account input[aria-invalid="true"] { border-color: #c03a64; }
+.account .hint { margin-top: 10px; font-size: 0.92rem; color: var(--muted); }
+.account .error { font-size: 0.95rem; font-weight: 600; color: #b8335c; }
+.btn {
+  min-height: 44px;
+  padding: 8px 22px;
+  font-family: "Fredoka", sans-serif;
+  font-size: 1rem;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.btn.quiet { color: var(--text); background: #fbefe8; }
+.account input:focus-visible, .btn:focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; }
+.account-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.account-card p { flex: 1 1 auto; font-size: 1.1rem; }
+.account-card strong { font-family: "Fredoka", sans-serif; font-weight: 600; overflow-wrap: anywhere; }
+.avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: "Fredoka", sans-serif;
+  font-size: 1.3rem;
+  background: var(--lilac);
+}
+
 /* ---------- Games ---------- */
 .games {
   display: grid;

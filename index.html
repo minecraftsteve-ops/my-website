@@ -126,6 +126,24 @@
     </header>
 
     <div class="wrap">
+      <section class="account" aria-label="Your account">
+        <form id="account-form" novalidate hidden>
+          <label id="username-label" for="username">Pick a username to make your account</label>
+          <div class="account-row">
+            <input id="username" name="username" type="text" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="username-hint username-error">
+            <button id="account-submit" class="btn" type="submit">Create account</button>
+            <button id="account-cancel" class="btn quiet" type="button" hidden>Cancel</button>
+          </div>
+          <p id="username-hint" class="hint">3 to 16 letters, numbers or underscores. Saved in this browser only.</p>
+          <p id="username-error" class="error" role="alert"></p>
+        </form>
+        <div id="account-card" class="account-card" hidden>
+          <span id="account-avatar" class="avatar" aria-hidden="true"></span>
+          <p>Playing as <strong id="account-name"></strong></p>
+          <button id="account-change" class="btn quiet" type="button">Change username</button>
+        </div>
+      </section>
+
       <div class="games">
         <a class="game" href="games/fluff-island/">
           <img src="games/fluff-island/preview.jpg" alt="A fluffy black-faced sheep standing on a floating grass island" width="800" height="600">
@@ -141,6 +159,8 @@
 
   <footer>© 2026 Steven Zhu</footer>
 
+  <script src="js/account.js"></script>
+  <script src="js/account-ui.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
