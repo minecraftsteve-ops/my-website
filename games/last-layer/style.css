@@ -1,0 +1,37 @@
+:root { --ink:#3a1f33; --plum:#8e2f5f; --cream:#fff6e6; --leaf:#4f8a3a; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f3d9b1; color: var(--ink); font: 500 16px/1.45 "Fredoka", system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+button, .corner a { font: inherit; font-weight: 600; color: var(--ink); background: var(--cream); border: 0; border-radius: 12px; min-height: 44px; padding: 0 16px; cursor: pointer; text-decoration: none; display: inline-grid; place-items: center; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--plum); outline-offset: 2px; }
+.corner { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; display: flex; gap: 8px; z-index: 5; }
+#hud { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 310px; max-width: 760px; display: flex; gap: 20px; align-items: center; background: var(--cream); border-radius: 12px; padding: 6px 16px; min-height: 44px; }
+.stat { display: grid; gap: 3px; } .stat span { font-size: 13px; line-height: 1; white-space: nowrap; } .grow { flex: 1; }
+.stat b { font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 3ch; }
+#pips { display: flex; gap: 4px; } #pips i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--ink); } #pips i.gone { background: none !important; opacity: .3; }
+.bar { height: 10px; border-radius: 5px; background: #ecd5b4; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: var(--leaf); }
+#hint { position: fixed; left: 0; right: 0; top: 17%; margin: 0; text-align: center; font-size: clamp(26px, 5vw, 46px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 14px #3a1f33aa; pointer-events: none; }
+#cry { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: 190px; overflow: hidden; border: 3px solid var(--ink); }
+#cry i { position: absolute; inset: 0; background: #a9d36a; transform-origin: left; transform: scaleX(0); } #cry span { position: relative; }
+#cry.full { box-shadow: 0 0 0 5px #d9f59b; }
+#touch { position: fixed; left: 14px; right: 14px; bottom: calc(82px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; pointer-events: none; }
+#touch div { display: flex; gap: 10px; } #touch button { pointer-events: auto; width: 74px; height: 74px; padding: 0; border-radius: 50%; opacity: .88; touch-action: none; } #touch button.on { background: #f2c27c; }
+.panel { position: fixed; left: clamp(16px, 6vw, 90px); top: 50%; transform: translateY(-50%); width: min(420px, calc(100% - 32px)); max-height: calc(100% - 140px); overflow: auto; background: var(--cream); border-radius: 20px; padding: 26px 28px; touch-action: auto; }
+.panel h2 { font-size: clamp(32px, 5vw, 44px); line-height: 1; margin: 0 0 12px; color: var(--plum); } .panel p { margin: 0 0 14px; } #best:empty, #home-best:empty { display: none; }
+dl { margin: 0 0 16px; display: grid; gap: 6px; } dl div { display: grid; grid-template-columns: 108px 1fr; } dt { font-weight: 700; } dd { margin: 0; }
+.main { background: var(--plum); color: #fff; font-size: 20px; padding: 0 34px; min-height: 52px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .row button { min-height: 52px; } .row .home { background: #f0dcbc; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#home { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; padding: 18px 16px calc(26px + env(safe-area-inset-bottom)); pointer-events: none; }
+#home button { pointer-events: auto; }
+#home h1 { margin: 0; line-height: 0; } #home svg { width: min(94vw, 640px, 100vh); overflow: visible; }
+#home svg text { font: 700 136px "Fredoka", system-ui, sans-serif; text-anchor: middle; fill: none; stroke-linejoin: round; } #home svg .core { fill: #fffbe8; }
+#home header p { margin: 6px 0 0; font-size: clamp(17px, 2vw, 21px); text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; } .actions button { min-height: 56px; font-size: 18px; }
+#home #start { font-size: 26px; padding: 0 52px; min-height: 64px; }
+#home-best { margin: 0; order: 1; } #home-best span { background: var(--cream); border-radius: 12px; padding: 6px 14px; }
+@media (max-width: 1120px) { #home { padding-top: calc(68px + env(safe-area-inset-top)); } }
+@media (max-width: 760px) { #hud { right: 12px; top: calc(66px + env(safe-area-inset-top)); gap: 14px; padding: 6px 12px; } .panel { left: 16px; } #chef-card { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); transform: none; } #home #start { flex-basis: 100%; max-width: 340px; } #home-best { flex-basis: 100%; order: 0; } #hint { top: 23%; } }
+@media (max-height: 480px) { .panel { top: 62px; transform: none; max-height: calc(100% - 74px); padding: 16px 20px; } #home { padding: 8px 12px 12px; } #home svg { width: 44vw; } #home header p, #home-best { display: none; } #home #start, .actions button { min-height: 48px; flex-basis: auto; font-size: 18px; } #touch { bottom: 14px; } .panel h2 { font-size: 28px; } }
+@media (hover: none) { #keys dt { font-size: 14px; } }
