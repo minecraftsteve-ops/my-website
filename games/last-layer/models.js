@@ -208,51 +208,97 @@ const marbleTex = canvasTexture(512, 256, (g, w, h) => {
   for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(120,105,110,${.1 + Math.random()*.2})`; g.lineWidth = .6 + Math.random()*2; let x = Math.random()*w, y = 0; g.beginPath(); g.moveTo(x, y); while (y < h) { x += (Math.random() - .35)*50; y += 12 + Math.random()*22; g.lineTo(x, y); } g.stroke(); }
 }, 4, 1);
 
-function pot(g, x, y, z, r, material) {
-  mesh(new THREE.LatheGeometry(smoothProfile([[0, 0], [r*.8, .01], [r*.98, r*.15], [r, r*.9], [r*1.05, r*1.0], [r*.95, r*.98]], 20), 32), material, [x, y, z], g);
-  const h = mesh(new THREE.CapsuleGeometry(.035, .55, 4, 8), material, [x + r + .28, y + r*.8, z], g); h.rotation.z = Math.PI/2;
+// the dining room, seen through the pass
+const diningTex = canvasTexture(512, 256, (g, w, h) => {
+  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#3a1f1a'); bg.addColorStop(.6, '#6b3a24'); bg.addColorStop(1, '#2a1512'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const glow = (x, y, r, c) => { const a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, c); a.addColorStop(1, 'rgba(255,180,90,0)'); g.fillStyle = a; g.fillRect(x - r, y - r, r*2, r*2); };
+  for (let i = 0; i < 26; i++) glow(Math.random()*w, 15 + Math.random()*110, 5 + Math.random()*13, 'rgba(255,205,130,.6)');
+  for (const x of [90, 256, 422]) {
+    g.strokeStyle = '#1c0e0b'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 66); g.stroke();
+    glow(x, 92, 95, 'rgba(255,200,120,.75)'); g.fillStyle = '#d9a24a'; g.beginPath(); g.arc(x, 82, 17, Math.PI, 0); g.fill();
+    g.fillStyle = '#fff6e8'; g.beginPath(); g.ellipse(x, 184, 62, 12, 0, 0, 7); g.fill(); g.fillStyle = '#e9d8c2'; g.fillRect(x - 60, 184, 120, 60);
+    for (const k of [-24, 22]) { g.fillStyle = 'rgba(255,240,215,.75)'; g.fillRect(x + k - 1, 160, 2, 20); g.beginPath(); g.ellipse(x + k, 154, 7, 10, 0, 0, 7); g.fill(); }
+    g.fillStyle = '#ffd98a'; g.fillRect(x - 3, 164, 6, 14); glow(x, 160, 22, 'rgba(255,225,150,.9)');
+  }
+});
+const glowTex = canvasTexture(128, 128, (g, w) => { const a = g.createRadialGradient(w/2, w*.12, 2, w/2, w*.12, w*.5); a.addColorStop(0, 'rgba(255,214,150,.85)'); a.addColorStop(.5, 'rgba(255,190,110,.22)'); a.addColorStop(1, 'rgba(255,180,100,0)'); g.fillStyle = a; g.fillRect(0, 0, w, w); });
+const slabTex = canvasTexture(1024, 768, (g, w, h) => {
+  g.fillStyle = '#f1ece4'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 22; i++) { const gold = i % 4 === 0; g.strokeStyle = gold ? 'rgba(190,145,75,.45)' : `rgba(110,105,115,${.08 + Math.random()*.16})`; g.lineWidth = .8 + Math.random()*2.4; let x = Math.random()*w*1.3 - w*.3, y = 0; g.beginPath(); g.moveTo(x, y); while (y < h) { x += Math.random()*46 - 8; y += 14 + Math.random()*26; g.lineTo(x, y); } g.stroke(); }
+  g.fillStyle = 'rgba(120,105,90,.35)'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h);
+}, 4, 4);
+
+// a stack of plates or bowls, made as one shape so the game stays quick
+const stack = (n, step, wide, foot, tall) => { const p = [new THREE.Vector2(0, 0)]; for (let k = 0; k < n; k++) p.push(new THREE.Vector2(foot, k*step), new THREE.Vector2(wide, k*step + tall)); p.push(new THREE.Vector2(foot*.9, (n - 1)*step + tall*.5), new THREE.Vector2(0, (n - 1)*step + tall*.4)); return new THREE.LatheGeometry(p, 28); };
+
+function stockpot(g, x, y, z, r, h, steel, brass) {
+  mesh(new THREE.CylinderGeometry(r, r*.97, h, 36), steel, [x, y + h/2, z], g);
+  mesh(new THREE.CylinderGeometry(r*1.04, r*1.04, .05, 36), steel, [x, y + h + .02, z], g);
+  mesh(ball, brass, [x, y + h + .1, z], g, [.07, .055, .07]);
+  for (const s of [-1, 1]) { const e = mesh(new THREE.TorusGeometry(.09, .025, 8, 20), brass, [x + s*(r + .05), y + h*.72, z], g); e.rotation.x = Math.PI/2; }
 }
 export function makeStation(x0, len, o) {
   const g = new THREE.Group(); g.position.x = x0;
-  const mid = len/2, cabinet = mat(o.cabinet, .6), wood = mat('#8c5a34', .7), copper = mat('#d27a47', .28, { metalness: .8 }), steel = mat('#c9d0d2', .3, { metalness: .7 });
-  const wall = mesh(new THREE.PlaneGeometry(len, 18), mat('#ffffff', .45, { map: tiles(o.tile, o.grout) }), [mid, 7.1, -4], g); wall.castShadow = false;
-  mesh(new THREE.BoxGeometry(len, .2, 26), mat(o.floor, .8), [mid, -2.85, 9], g);
+  const mid = len/2, cabinet = mat(o.cabinet, .45), brass = mat('#d6a549', .25, { metalness: .85 }), steel = mat('#c3cacd', .3, { metalness: .75 }), darkSteel = mat('#33373b', .4, { metalness: .6 });
+  const china = mat('#fffdf8', .2), lit = new THREE.MeshBasicMaterial({ color: '#ffe3ac' });
+  const wall = mesh(new THREE.PlaneGeometry(len, 18), mat('#ffffff', .28, { map: o.tile ? tiles(o.tile, o.grout) : slabTex }), [mid, 7.1, -4], g); wall.castShadow = false;
+  mesh(new THREE.BoxGeometry(len, .2, 26), mat(o.floor, .5), [mid, -2.85, 9], g);
   // the counter you run on
   const topMat = o.top === 'wood' ? mat('#ffffff', .6, { map: woodTex('#d8a468', '#cd9558') }) : o.top === 'marble' ? mat('#ffffff', .22, { map: marbleTex }) : mat('#d5dadb', .34, { metalness: .55 });
   mesh(box(len - .02, .22, 2.3, .06), topMat, [mid, -.11, 0], g);
   mesh(new THREE.BoxGeometry(len, 2.6, 1.9), cabinet, [mid, -1.5, 0], g);
   for (let x = 1.1; x < len; x += 2.2) {
     mesh(box(1.96, 1.7, .08, .05), mat(o.door, .6), [x, -1.2, .97], g);
-    const k = mesh(new THREE.CapsuleGeometry(.03, .4, 4, 8), copper, [x, -.55, 1.06], g); k.rotation.z = Math.PI/2;
+    const k = mesh(new THREE.CapsuleGeometry(.03, .9, 4, 8), brass, [x, -.55, 1.06], g); k.rotation.z = Math.PI/2;
   }
-  // back counter, stove, shelves
-  mesh(new THREE.BoxGeometry(len, 1.6, .9), cabinet, [mid, -.4, -3.5], g); mesh(box(len, .1, 1, .04), steel, [mid, .43, -3.48], g);
-  const flames = [];
-  for (let x = 3; x < len - 2; x += 8.6) {
-    // shelf with jars and stacked bowls
-    mesh(box(4.4, .12, .62, .04), wood, [x, 2.7, -3.66], g);
-    for (let i = 0; i < 7; i++) {
-      const jx = x - 1.85 + i*.6, h = .34 + ((i*37)%5)*.07;
-      if (i % 3 === 2) for (let k = 0; k < 3; k++) mesh(ball, mat(o.jars[(i + k)%o.jars.length], .4), [jx, 2.82 + k*.09, -3.62], g, [.22, .07, .22]);
-      else { mesh(new THREE.CylinderGeometry(.16, .16, h, 20), mat(o.jars[i%o.jars.length], .25), [jx, 2.77 + h/2, -3.62], g); mesh(new THREE.CylinderGeometry(.13, .13, .08, 20), wood, [jx, 2.8 + h, -3.62], g); }
+  mesh(box(len - .04, .035, .03, .01), brass, [mid, -.2, 1.15], g);
+  // the cooking line, with a steel hood over all of it
+  mesh(new THREE.BoxGeometry(len, 1.6, .9), steel, [mid, -.4, -3.5], g); mesh(box(len, .1, 1, .04), steel, [mid, .43, -3.48], g);
+  const hood = new THREE.Shape([[-4, 4.45], [-2.75, 4.45], [-2.75, 4.8], [-3.3, 5.9], [-4, 5.9]].map(p => new THREE.Vector2(-p[0], p[1])));
+  const hoodGeo = new THREE.ExtrudeGeometry(hood, { depth: len - .04, bevelEnabled: false }); hoodGeo.rotateY(Math.PI/2); hoodGeo.translate(.02, 0, 0);
+  mesh(hoodGeo, steel, [0, 0, 0], g).castShadow = false;
+  mesh(box(len - .04, .05, .04, .015), brass, [mid, 4.47, -2.73], g).castShadow = false;
+  const flames = [], blue = new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: .85 }), paper = mat('#fff9ea', .9);
+  const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o.glow });
+  const shade = mat('#d6a549', .25, { metalness: .85, side: THREE.DoubleSide });
+  const heatLamp = (x, z = -3.1) => {
+    mesh(new THREE.CylinderGeometry(.015, .015, .5, 8), darkSteel, [x, 4.22, z], g);
+    mesh(new THREE.CylinderGeometry(.07, .27, .3, 28, 1, true), shade, [x, 3.86, z], g);
+    const bulb = mesh(ball, lit, [x, 3.72, z], g, [.12, .09, .12]); bulb.castShadow = false;
+    const wash = mesh(new THREE.PlaneGeometry(2.8, 3.3), glowMat, [x, 2.75, -3.93], g); wash.castShadow = wash.receiveShadow = false;
+  };
+  // every section stays inside its own 3.7 so nothing pokes through into the next room
+  [3.1, 7.3, 11.5, 15.7, 19.9].forEach((x, n) => {
+    if (n % 2) {                                     // the pass: a brass-framed opening onto the dining room
+      mesh(box(3.7, 2.2, .1, .04), brass, [x, 2.2, -3.97], g);
+      const room = mesh(new THREE.PlaneGeometry(3.5, 2.0), new THREE.MeshBasicMaterial({ map: diningTex }), [x, 2.2, -3.9], g); room.castShadow = room.receiveShadow = false;
+      mesh(box(3.9, .09, .5, .03), steel, [x, 1.07, -3.72], g);
+      for (const k of [-1.2, 0, 1.2]) {              // plates waiting to go out
+        mesh(new THREE.CylinderGeometry(.3, .2, .04, 32), china, [x + k, 1.14, -3.66], g);
+        mesh(ball, mat(o.food[(k + 1.2)/1.2], .5), [x + k, 1.19, -3.66], g, [.12, .08, .1]); mesh(ball, mat('#5f9a3f', .6), [x + k + .07, 1.25, -3.64], g, [.05, .04, .04]);
+      }
+      mesh(box(3.5, .07, .06, .02), steel, [x, 3.42, -3.84], g);   // order tickets
+      for (let i = 0; i < 7; i++) { const t = mesh(new THREE.PlaneGeometry(.24, .36 + (i*5 % 3)*.07), paper, [x - 1.45 + i*.48, 3.24 - (i*5 % 3)*.035, -3.79], g); t.rotation.z = ((i*7) % 5 - 2)*.02; t.castShadow = false; }
+      heatLamp(x - 1.2); heatLamp(x); heatLamp(x + 1.2);
+    } else {                                         // the range: burners, stockpots, and plates stacked above
+      mesh(box(3.7, .1, .86, .03), darkSteel, [x, .52, -3.43], g);
+      for (let i = 0; i < 6; i++) { const k = mesh(new THREE.CylinderGeometry(.075, .075, .07, 20), brass, [x - 1.5 + i*.6, .2, -3.02], g); k.rotation.x = Math.PI/2; }
+      [[-1.15, .4, .62], [0, .34, .4], [1.15, .42, .5]].forEach(([k, r, h]) => {
+        const f = mesh(new THREE.ConeGeometry(r*.8, .14, 20, 1, true), blue, [x + k, .62, -3.4], g); f.castShadow = false; flames.push(f);
+        stockpot(g, x + k, .68, -3.4, r, h, steel, brass);
+      });
+      for (const y of [2.1, 3.15]) { mesh(box(3.7, .07, .6, .02), steel, [x, y, -3.68], g); mesh(box(3.7, .03, .03, .01), brass, [x, y + .02, -3.37], g); }
+      for (let i = 0; i < 5; i++) {
+        const px = x - 1.45 + i*.725, count = 5 + (i*3 % 4);
+        mesh(stack(count, .05, .29, .19, .035), china, [px, 2.14, -3.66], g);
+        if (i % 2) mesh(stack(3, .08, .22, .13, .13), china, [px, 3.19, -3.66], g);
+        else { mesh(new THREE.CylinderGeometry(.17, .17, .42, 24), mat(o.jars[i/2], .2), [px, 3.4, -3.66], g); mesh(new THREE.CylinderGeometry(.18, .18, .07, 24), brass, [px, 3.64, -3.66], g); }
+      }
     }
-    // stove with a pot on
-    mesh(box(2.2, .08, .8, .03), mat('#2e2a2d', .5), [x, .5, -3.45], g);
-    const f = mesh(new THREE.ConeGeometry(.3, .16, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: .8 }), [x - .4, .58, -3.4], g); f.castShadow = false; flames.push(f);
-    pot(g, x - .4, .64, -3.4, .42, copper);
-    // hanging rail of copper pans
-    const rail = mesh(new THREE.CylinderGeometry(.03, .03, 3, 10), steel, [x + 4.3, 3.9, -3.3], g); rail.rotation.z = Math.PI/2;
-    for (let i = 0; i < 4; i++) {
-      const r = .3 + (i % 2)*.09, px = x + 3.2 + i*.75;
-      mesh(new THREE.CapsuleGeometry(.03, .5, 4, 8), copper, [px, 3.55, -3.3], g);
-      const pan = mesh(new THREE.CylinderGeometry(r, r*.88, .13, 32), copper, [px, 3.2 - r, -3.3], g); pan.rotation.x = Math.PI/2;
-    }
-    // window with daylight behind it
-    mesh(box(2.5, 1.7, .12, .05), mat('#fff8ea', .6), [x + 4.3, 1.65, -3.95], g);
-    const sky = mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ color: '#bfe6f5' }), [x + 4.3, 1.65, -3.88], g); sky.castShadow = false;
-    const hill = mesh(new THREE.CircleGeometry(.8, 32, 0, Math.PI), new THREE.MeshBasicMaterial({ color: '#9ccb6a' }), [x + 4.55, .96, -3.87], g, [1, .55, 1]); hill.castShadow = false;
-    mesh(new THREE.BoxGeometry(.06, 1.4, .05), mat('#fff8ea', .6), [x + 4.3, 1.65, -3.86], g); mesh(new THREE.BoxGeometry(2.2, .06, .05), mat('#fff8ea', .6), [x + 4.3, 1.75, -3.86], g);
-  }
+  });
+  // a wall light in the gap before the next kitchen
+  mesh(box(.16, .5, .1, .03), brass, [22.9, 2.5, -3.94], g); const globe = mesh(ball, lit, [22.9, 2.9, -3.8], g, [.17, .2, .17]); globe.castShadow = false;
+  const wash = mesh(new THREE.PlaneGeometry(2, 2.6), glowMat, [22.9, 1.7, -3.93], g); wash.castShadow = wash.receiveShadow = false;
   // vegetables along the front edge
   const red = mat('#d8402f', .3), leaf = mat('#5f9a3f', .6), lemon = mat('#f3c93c', .45);
   for (let x = 2.2, i = 0; x < len - 1; x += 3.7, i++) {

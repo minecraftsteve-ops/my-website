@@ -21,9 +21,9 @@ const CHEFS = [
     look: { jacket: '#ffffff', accent: '#2d5d53', apron: '#2f3338', skin: '#f0c4a4', blush: '#e39c86', hair: '#a9a29a', eyes: '#3f6f94', moustache: true, beard: true, tall: .42, nose: 1.25, wide: .96, blade: 'slim', twin: true } },
 ];
 const STATIONS = [
-  { tile: '#a9d3b4', grout: '#f3f6ec', floor: '#b9764f', cabinet: '#e9cfa3', door: '#f2dfbd', top: 'wood', jars: ['#d96a3c', '#e9c35a', '#7ea05c', '#a84b3a'] },
-  { tile: '#eba678', grout: '#fbeadb', floor: '#5a3a3c', cabinet: '#7c3f3a', door: '#93504a', top: 'marble', jars: ['#f4ead8', '#5c8a8a', '#e2a94a', '#913f4b'] },
-  { tile: '#5f98a8', grout: '#dbe7e8', floor: '#24383d', cabinet: '#2f5158', door: '#3b646c', top: 'steel', jars: ['#f0c14f', '#f5efe2', '#c65b42', '#a9c47a'] },
+  { floor: '#4a3b34', cabinet: '#22333d', door: '#2b404c', top: 'marble', glow: .35, food: ['#d9683f', '#f0c65a', '#b5475a'], jars: ['#d9a441', '#7e9a55', '#b4482f'] },
+  { tile: '#2f6f5c', grout: '#255848', floor: '#2b2321', cabinet: '#4a2c22', door: '#5a382b', top: 'wood', glow: .6, food: ['#a8433a', '#e9b98a', '#7c2f3c'], jars: ['#e2a94a', '#f1e4c8', '#a5402f'] },
+  { tile: '#2c2f36', grout: '#1d1f24', floor: '#16171a', cabinet: '#17181b', door: '#222429', top: 'steel', glow: .75, food: ['#f0c65a', '#d9683f', '#f3dfd0'], jars: ['#c89b3c', '#e9e0cf', '#8f3a35'] },
 ];
 const OBSTACLES = [[11, 'butter'], [19, 'can'], [32, 'can'], [41, 'butter'], [55, 'can'], [65, 'butter']].map(([x, kind]) => ({ x, kind, half: kind === 'can' ? .36 : .4, h: kind === 'can' ? .57 : .42 }));
 const END = LEN*3;
@@ -145,7 +145,7 @@ function startAttack(c, conf) {
 function chefThink(dt) {
   const c = G.chef, conf = CHEFS[G.stage], a = c.attack;
   c.cry = Math.max(0, c.cry - dt); c.t -= dt;
-  const lo = G.stage*LEN + .9, hi = (G.stage + 1)*LEN - .9;
+  const lo = G.stage*LEN + .9, hi = (G.stage + 1)*LEN - (G.stage === 2 ? 1.8 : .9);   // Nick stays clear of the garden wall
   c.x = clamp(toward(c.x, a && a.locked ? a.aim : G.x + .35, 4.5, dt), lo, hi);
   if (c.state === 'wait') { if (c.t <= 0 && !G.won) startAttack(c, conf); }
   else if (c.state === 'windup') {
