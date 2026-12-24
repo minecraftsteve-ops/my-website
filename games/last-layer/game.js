@@ -281,7 +281,7 @@ function placeCamera(dt) {
   if (menu) {
     const c = chefs[view];
     if (c) { goal = c.root.position.x - (wide ? 1.5 : 0); dist = Math.max(7.8, 3.7/(2*half*aspect)); look = wide ? 1.85 : 1.5 - dist*.13; }
-    else { goal = HOME_X - (view === 'how' && wide ? 2.4 : 0); dist = Math.max(10.6, (homeGap()*2 + 2.5)/(2*half*aspect) - 1.75); look = wide ? 2.35 : 1.6; }
+    else { goal = HOME_X - (view === 'how' && wide ? 2.4 : 0); dist = Math.max(aspect > 1.5 ? 10.6 : 13, (homeGap()*2 + 2.5)/(2*half*aspect) - 1.75); look = wide ? 2.35 : aspect > .6 ? 2.3 : 1.6; }
   }
   if (calm && menu) dt = Infinity;
   const glide = (a, b) => dt === Infinity ? b : toward(a, b, 5, dt);
