@@ -335,22 +335,127 @@ export function makeObstacle(kind) {
   }
   return g;
 }
+
+// ---------- garden ----------
+let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647)/2147483647, spread = (a, b) => a + (b - a)*rnd();
+const place = new THREE.Object3D(), shade = new THREE.Color();
+// many small copies of one shape, drawn in one go
+function scatter(geo, material, n, parent, fn, shadow = true) {
+  const m = new THREE.InstancedMesh(geo, material, n); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false;
+  for (let i = 0; i < n; i++) { place.position.set(0, 0, 0); place.rotation.set(0, 0, 0); place.scale.setScalar(1); shade.set('#fff'); fn(place, shade, i); place.updateMatrix(); m.setMatrixAt(i, place.matrix); m.setColorAt(i, shade); }
+  parent.add(m); return m;
+}
+const leafGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -.5, 0, .3, 0, .07, 0, .5, 0, -.3, 0, .07, 0, 0, -.03], 3)); g.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]); g.computeVertexNormals(); return g; })();
+const smallBall = new THREE.SphereGeometry(1, 8, 5);
+const bladeGeo = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.018, 0, 0, .018, 0, 0, .012, .13, .02, .03, .24, .06], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); return g; })();
+
+const skyTex = canvasTexture(1536, 1024, (g, w, h) => {
+  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#3f9be6'); bg.addColorStop(.45, '#8fcdf5'); bg.addColorStop(.72, '#d8f0fa'); bg.addColorStop(1, '#fff3d6'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const puff = (x, y, r, c, a) => { const p = g.createRadialGradient(x, y, 0, x, y, r); p.addColorStop(0, `rgba(${c},${a})`); p.addColorStop(.55, `rgba(${c},${a*.75})`); p.addColorStop(1, `rgba(${c},0)`); g.fillStyle = p; g.fillRect(x - r, y - r, r*2, r*2); };
+  for (const r of [260, 200, 150, 105, 75]) puff(560, 455, r, '255,240,185', .2); puff(560, 455, 50, '255,250,220', 1); puff(560, 455, 40, '255,254,238', 1);
+  for (const [x, y, k] of [[300, 440, .62], [830, 440, .72], [430, 600, .4], [720, 585, .45], [1090, 540, .6], [1350, 430, .8], [560, 230, .8], [120, 250, .7], [1050, 230, .8]]) {
+    for (let i = 0; i < 16; i++) puff(x + spread(-150, 150)*k, y + spread(8, 34)*k, spread(34, 60)*k, '176,204,226', .3);
+    for (let i = 0; i < 30; i++) { const t = spread(-1, 1); puff(x + t*150*k, y - (1 - t*t)*spread(0, 74)*k, spread(26, 56)*k, '255,255,255', .8); }
+  }
+});
+const grassTex = canvasTexture(512, 512, (g, w, h) => {
+  g.fillStyle = '#7cc04b'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5200; i++) { g.strokeStyle = ['rgba(60,130,40,.35)', 'rgba(170,220,95,.35)', 'rgba(95,165,55,.4)'][i%3]; const x = rnd()*w, y = rnd()*h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + spread(-3, 3), y - spread(4, 11)); g.stroke(); }
+}, 9, 9);
+
+// trunk, real branches, and a crown made of hundreds of leaves
+function makeTree(parent, x, z, size, o) {
+  const t = new THREE.Group(); t.position.set(x, -.62, z); t.scale.setScalar(size); parent.add(t);
+  const bark = mat(o.bark, .95), limb = (pts, r0, r1) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => V(...p))), geo = new THREE.TubeGeometry(curve, 16, 1, 9), p = geo.attributes.position, c = V(0, 0, 0);
+    for (let i = 0; i < p.count; i++) { const k = Math.floor(i/10)/16, r = lerpN(r0, r1, k)*(1 + .1*Math.sin(i*2.3)); curve.getPointAt(k, c); p.setXYZ(i, c.x + (p.getX(i) - c.x)*r, c.y + (p.getY(i) - c.y)*r, c.z + (p.getZ(i) - c.z)*r); }
+    geo.computeVertexNormals(); mesh(geo, bark, [0, 0, 0], t);
+  };
+  limb([[0, 0, 0], [.05, .7, 0], [-.04, 1.5, .03], [.03, 2.5, 0]], .25, .11);
+  for (let k = 0; k < 5; k++) { const a = k*1.26 + .4; limb([[Math.cos(a)*.17, 0, Math.sin(a)*.17], [Math.cos(a)*.3, .03, Math.sin(a)*.3], [Math.cos(a)*.5, -.06, Math.sin(a)*.5]], .1, .03); }   // roots
+  const blobs = [[0, 3.05, 0, .95], [-.85, 2.6, .1, .72], [.88, 2.65, .05, .74], [-.42, 3.55, -.1, .68], [.5, 3.6, .05, .64], [.1, 2.55, .55, .66]];
+  for (const [bx, by, bz] of blobs.slice(1)) limb([[0, 1.35, 0], [bx*.4, 1.85, bz*.4], [bx*.9, by, bz*.9]], .09, .035);
+  const inner = mat(o.inner, .95);
+  for (const [bx, by, bz, r] of blobs) mesh(ball, inner, [bx, by, bz], t, [r*.86, r*.8, r*.86]);
+  const n = V(0, 0, 0), leafMat = new THREE.MeshStandardMaterial({ roughness: .75, side: THREE.DoubleSide });
+  const outside = () => { for (;;) { const b = blobs[Math.floor(rnd()*blobs.length)]; n.set(spread(-1, 1), spread(-.85, 1), spread(-.6, 1)).normalize(); const p = V(b[0] + n.x*b[3], b[1] + n.y*b[3]*.93, b[2] + n.z*b[3]); if (blobs.every(q => q === b || Math.hypot(p.x - q[0], p.y - q[1], p.z - q[2]) > q[3]*.88)) return p; } };
+  scatter(leafGeo, leafMat, 3000, t, (d, c) => {
+    const p = outside(), k = spread(.94, 1.1); d.position.copy(p); d.lookAt(p.x + n.x + spread(-.45, .45), p.y + n.y + spread(-.25, .6), p.z + n.z + spread(-.45, .45)); d.rotateZ(rnd()*6.3); d.scale.setScalar(spread(.12, .21)*k);
+    c.set(o.leaves[Math.floor(rnd()*o.leaves.length)]).offsetHSL(0, 0, (p.y - 3)*.045 + spread(-.03, .03));
+  });
+  if (o.fruit) for (let k = 0; k < 13; k++) { const p = outside(); if (n.z < -.1) continue; mesh(ball, mat(o.fruit, .3), [p.x + n.x*.05, p.y + n.y*.05 - .05, p.z + n.z*.07], t, [.1, .095, .1]); }
+}
+
+const signTex = canvasTexture(256, 96, (g, w, h) => { g.fillStyle = '#1f8a4c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#eafff0'; g.lineWidth = 5; g.strokeRect(7, 7, w - 14, h - 14); g.fillStyle = '#f4fff6'; g.font = '700 42px Fredoka, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Garden \u2192', w/2, h/2 + 2); });
+
 export function makeGarden(x) {
   const g = new THREE.Group(); g.position.x = x;
-  mesh(new THREE.BoxGeometry(22, 10, 14), mat('#7fb850', .95), [11.2, -5.6, -2], g);
-  const sky = mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: '#bfe6f5' }), [14, 5, -9], g); sky.castShadow = sky.receiveShadow = false;
-  // doorway out of the kitchen
-  const frame = mat('#fff8ea', .6); mesh(box(.35, 7, .5, .05), frame, [.1, 1.5, -1.6], g); mesh(box(.35, 7, 2.6, .05), frame, [.1, 1.5, -3.1], g);
-  mesh(box(5, .25, 2.2, .06), mat('#7a4d2c', .9), [4.6, -.52, 0], g);
-  const leaf = mat('#4f8a3a', .7), soil = mat('#5a3722', 1);
-  mesh(box(4.7, .2, 1.9, .06), soil, [4.6, -.42, 0], g);
+  const cream = mat('#fff6e4', .6), brass = mat('#d6a549', .25, { metalness: .85 }), stone = mat('#b9b2a6', .9), leaf = mat('#5d9e3c', .6), soil = mat('#5a3722', 1), timber = mat('#96633a', .85);
+  // sky, hills and lawn
+  const sky = mesh(new THREE.PlaneGeometry(52, 34.7), new THREE.MeshBasicMaterial({ map: skyTex, toneMapped: false }), [18, 7.4, -26], g); sky.castShadow = sky.receiveShadow = false;
+  for (const [hx, hz, w, h, c] of [[6, -23, 13, 3.6, '#a9d3a0'], [27, -24, 16, 4.6, '#9ccb98'], [15, -20, 11, 2.3, '#93cb74'], [33, -19, 12, 2.5, '#86c268'], [-1, -18, 8, 1.7, '#86c268']]) { const m = mesh(ball, mat(c, 1), [hx, -.9, hz], g, [w, h, 3]); m.castShadow = m.receiveShadow = false; }
+  mesh(new THREE.BoxGeometry(60, 10, 26), mat('#ffffff', .95, { map: grassTex }), [30.2, -5.6, -8], g);
+  // the back door: a brick wall, a frame to run through, and the door standing open
+  const wallBox = mesh(new THREE.BoxGeometry(.34, 17, 3.2), cream, [.16, 7.4, -2.95], g); wallBox.receiveShadow = true;
+  const bricks = mesh(new THREE.PlaneGeometry(3.2, 17), mat('#ffffff', .85, { map: (() => { const t = tiles('#c47a58', '#e6cdb8'); t.repeat.set(2, 11); return t; })() }), [.335, 7.4, -2.95], g); bricks.rotation.y = Math.PI/2;
+  for (const z of [-1.3, 1.32]) mesh(box(.42, 4.4, .16, .03), cream, [.16, 1.55, z], g);
+  mesh(box(.46, .26, 2.95, .04), cream, [.16, 3.75, 0], g);
+  mesh(box(.5, .08, 2.7, .02), stone, [.16, -.28, 0], g);
+  const door = new THREE.Group(); door.position.set(.38, -.2, -1.28); door.rotation.y = .16; g.add(door);
+  const paint = mat('#2f7f86', .45), inset = mat('#276c73', .5), glass = new THREE.MeshStandardMaterial({ color: '#cfeefa', roughness: .08, transparent: true, opacity: .45 });
+  for (const [px, py, w, h] of [[.12, 1.8, .24, 3.6], [1.98, 1.8, .24, 3.6], [1.05, .14, 1.7, .28], [1.05, 1.5, 1.7, .22], [1.05, 3.48, 1.7, .24]]) mesh(box(w, h, .11, .02), paint, [px, py, 0], door);
+  mesh(new THREE.BoxGeometry(1.64, 1.2, .05), inset, [1.05, .83, 0], door);
+  for (const px of [.66, 1.44]) mesh(box(.62, .9, .09, .03), paint, [px, .83, 0], door);
+  const pane = mesh(new THREE.BoxGeometry(1.64, 1.8, .02), glass, [1.05, 2.48, 0], door); pane.castShadow = false;
+  mesh(box(.06, 1.8, .07, .01), paint, [1.05, 2.48, 0], door); mesh(box(1.64, .06, .07, .01), paint, [1.05, 2.48, 0], door);
+  mesh(ball, brass, [1.98, 1.5, .12], door, [.075, .075, .075]); mesh(new THREE.CylinderGeometry(.05, .05, .1, 16), brass, [1.98, 1.5, .07], door).rotation.x = Math.PI/2;
+  for (const y of [.5, 3.1]) mesh(new THREE.CylinderGeometry(.035, .035, .26, 12), brass, [0, y, .05], door);
+  const sign = mesh(new THREE.PlaneGeometry(1.15, .43), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }), [-1.1, 3.75, -3.85], g); sign.castShadow = sign.receiveShadow = false;
+  // lantern and ivy on the bricks
+  mesh(box(.3, .06, .06, .02), brass, [.5, 2.95, -1.75], g); const lamp = mesh(ball, new THREE.MeshBasicMaterial({ color: '#ffe3ac' }), [.64, 2.72, -1.75], g, [.12, .16, .12]); lamp.castShadow = false; mesh(new THREE.ConeGeometry(.17, .14, 16), brass, [.64, 2.92, -1.75], g);
+  const ivy = ['#4c8f3a', '#6aab45', '#3d7a35'], green = new THREE.MeshStandardMaterial({ roughness: .75, side: THREE.DoubleSide });
+  scatter(leafGeo, green, 420, g, (d, c) => { const y = 8*Math.pow(rnd(), 1.2) - .5; d.position.set(.38 + rnd()*.1, y, -4.4 + rnd()*(1.2 + .5*Math.sin(y*1.7) + (y > 4 ? 1.2 : 0))); d.rotation.set(spread(-.5, .5), Math.PI/2 + spread(-.6, .6), rnd()*6.3); d.scale.setScalar(spread(.2, .34)); c.set(ivy[Math.floor(rnd()*3)]); });
+  // stone step down to the vegetable bed
+  mesh(box(1.72, .34, 2.3, .06), stone, [1.2, -.49, 0], g);
+  for (const [sx, sz, w, d] of [[.78, -.55, .78, 1.0], [1.62, -.55, .74, 1.0], [.7, .56, .62, 1.0], [1.54, .56, .9, 1.0]]) mesh(box(w, .05, d, .02), mat(['#cbc4b7', '#c0b8aa', '#d3ccc0'][Math.floor(rnd()*3)], .9), [sx, -.335, sz], g);
+  for (let k = 0; k < 6; k++) mesh(new THREE.CylinderGeometry(.42, .44, .07, 9), stone, [7.9 + k*1.15, -.58, .5 - k*.42 + (k%2)*.3], g).rotation.y = k;
+  mesh(box(5, .3, 2.2, .06), timber, [4.62, -.5, 0], g); mesh(box(4.7, .2, 1.9, .06), soil, [4.62, -.42, 0], g);
+  for (const px of [2.16, 7.08]) for (const pz of [-1.06, 1.06]) mesh(box(.2, .46, .2, .04), timber, [px, -.44, pz], g);
+  scatter(new THREE.IcosahedronGeometry(1, 0), mat('#ffffff', 1), 130, g, (d, c) => { d.position.set(spread(2.4, 6.85), -.32, spread(-.86, .86)); d.scale.setScalar(spread(.02, .055)); d.rotation.set(rnd()*6, rnd()*6, 0); c.set(rnd() < .5 ? '#6d4630' : '#4a2c1a'); });
+  // onions already growing here
+  const bulbs = ['#c9772b', '#9b2f6a', '#efe6cf'].map(c => mat(c, .4, { map: streaks }));
   for (let i = 0; i < 12; i++) {
-    const px = 2.7 + (i % 6)*.78, pz = i < 6 ? -.6 : .62;
+    const px = 2.72 + (i % 6)*.77, pz = i < 6 ? -.62 : .62;
     if (Math.abs(px - 4.6) < .5) continue;
-    for (const [a, h] of [[-.12, .5], [0, .68], [.13, .55]]) tube([[px, -.35, pz], [px + a*.5, -.35 + h*.6, pz], [px + a*2, -.35 + h, pz]], .03, g, leaf);
+    mesh(bulbGeo, bulbs[i % 3], [px, -.43, pz], g, [.4, .34, .4]);
+    for (const [a, b, h] of [[-.13, .05, .46], [0, -.03, .62], [.14, .04, .5], [.04, .12, .4]]) tube([[px, -.12, pz], [px + a*.5, -.12 + h*.55, pz + b*.5], [px + a*1.9, -.12 + h, pz + b*2]], .022, g, leaf);
   }
-  const petals = ['#f2a5c0', '#fff', '#f6cf57'];
-  for (let i = 0; i < 26; i++) { const fx = 1 + ((i*47)%100)/7, fz = -1.8 - ((i*31)%60)/11; mesh(ball, mat(petals[i%3], .7), [fx, -.45, fz], g, [.1, .1, .1]); }
-  for (const [tx, tz, s] of [[8, -5, 1.2], [12, -6.5, 1.6], [4, -6.8, 1.4]]) { mesh(new THREE.CylinderGeometry(.18*s, .25*s, 2*s, 12), mat('#7a4d2c', .9), [tx, .3, tz], g); for (const [a, b, c] of [[0, 0, 1], [-.7, -.3, .75], [.7, -.25, .8]]) mesh(ball, leaf, [tx + a*s, 1.9*s + b, tz], g, [c*s, c*s, c*s]); }
-  return g;
+  // picket fence with bushes in front
+  const white = mat('#fffaf0', .7), fz = -7.2, picket = new THREE.ExtrudeGeometry(new THREE.Shape([[-.11, 0], [.11, 0], [.11, 1.05], [0, 1.22], [-.11, 1.05]].map(p => new THREE.Vector2(...p))), { depth: .05, bevelEnabled: false });
+  scatter(picket, white, 90, g, (d, c, i) => { d.position.set(-2 + i*.36, -.6, fz); });
+  for (const y of [-.2, .3]) mesh(new THREE.BoxGeometry(34, .1, .05), white, [14, y, fz - .04], g);
+  makeTree(g, 3.4, -5.2, 1.0, { bark: '#7b5233', inner: '#3d7431', leaves: ['#4f9a3a', '#6bb346', '#86c554', '#5aa53d'], fruit: '#d8382c' });
+  makeTree(g, 7.9, -4.9, 1.05, { bark: '#6a4a42', inner: '#d987a6', leaves: ['#ffc4d8', '#ffadc8', '#ffe0ea', '#f590b4', '#fff3f6'] });
+  makeTree(g, 12.9, -5.6, 1.3, { bark: '#7b5233', inner: '#3f7a35', leaves: ['#5aa53d', '#74bb48', '#93cc58', '#4b9238'] });
+  makeTree(g, 18.5, -5.4, 1.15, { bark: '#6a4a42', inner: '#d987a6', leaves: ['#ffc4d8', '#ffadc8', '#ffe0ea', '#f590b4'] });
+  scatter(leafGeo, green, 60, g, (d, c) => { d.position.set(7.9 + spread(-2, 2), -.585, -4.7 + spread(-1.4, 1.8)); d.rotation.set(-Math.PI/2, 0, rnd()*6.3); d.scale.setScalar(spread(.12, .2)); c.set(rnd() < .5 ? '#ffc4d8' : '#ffe0ea'); }, false);   // fallen petals
+  // grass tufts and flowers, thicker along the fence
+  const free = () => { for (;;) { const px = spread(.6, 19), pz = rnd() < .4 ? spread(-6.9, -6) : spread(-5.8, 2.2); if (!(px < 7.6 && pz > -1.5) && !(px < 2.8 && pz > -2)) return [px, pz]; } };
+  scatter(bladeGeo, green, 2600, g, (d, c, i) => { if (i % 5 === 0 || !g.spot) g.spot = free(); d.position.set(g.spot[0] + spread(-.07, .07), -.61, g.spot[1] + spread(-.06, .06)); d.rotation.set(spread(-.3, .3), rnd()*6.3, 0); d.scale.setScalar(spread(.7, 1.5)); c.set(['#5fae3c', '#8ccf55', '#4c9634'][Math.floor(rnd()*3)]); }, false);
+  const kinds = [['#ffffff', '#f6c232', 8], ['#ff7fa8', '#ffe27a', 6], ['#ffd23f', '#a8601c', 7], ['#a98af0', '#ffe27a', 6], ['#ff6b4a', '#ffd98a', 5]], heads = Array.from({ length: 95 }, () => { const [px, pz] = free(); return { px, pz, h: spread(.2, .48), s: spread(.75, 1.25), k: kinds[Math.floor(rnd()*kinds.length)], tilt: spread(.5, 1.0), lean: spread(-.3, .3) }; });
+  scatter(new THREE.CylinderGeometry(.011, .015, 1, 6), leaf, heads.length, g, (d, c, i) => { const f = heads[i]; d.position.set(f.px, -.6 + f.h/2, f.pz); d.scale.y = f.h; });
+  scatter(smallBall, mat('#ffffff', .6), heads.length, g, (d, c, i) => { const f = heads[i]; d.position.set(f.px, -.6 + f.h, f.pz + .012); d.scale.set(.038*f.s, .038*f.s, .03); c.set(f.k[1]); });
+  const petals = heads.flatMap(f => Array.from({ length: f.k[2] }, (_, k) => [f, k/f.k[2]*Math.PI*2]));
+  const face = new THREE.Object3D(), petal = new THREE.Object3D(); face.add(petal);
+  scatter(smallBall, mat('#ffffff', .65), petals.length, g, (d, c, i) => { const [f, a] = petals[i]; face.position.set(f.px, -.6 + f.h, f.pz); face.rotation.set(-f.tilt*.6, f.lean, 0); petal.position.set(Math.cos(a)*.068*f.s, Math.sin(a)*.068*f.s, 0); petal.rotation.set(0, 0, a); face.updateMatrixWorld(true); petal.matrixWorld.decompose(d.position, d.quaternion, d.scale); d.scale.set(.052*f.s, (f.k[2] > 6 ? .024 : .036)*f.s, .012); c.set(f.k[0]); }, false);
+  // butterflies
+  const flies = ['#ff9a3c', '#6db7ff', '#fff2a8'].map((c, i) => {
+    const b = new THREE.Group(), wing = new THREE.MeshStandardMaterial({ color: c, roughness: .6, side: THREE.DoubleSide }); g.add(b);
+    mesh(new THREE.CapsuleGeometry(.012, .09, 4, 8), mat('#33241f', .6), [0, 0, 0], b).rotation.x = Math.PI/2;
+    const wings = [-1, 1].map(k => { const w = new THREE.Group(); b.add(w); for (const [z, r] of [[-.035, .075], [.045, .055]]) { const m = mesh(new THREE.CircleGeometry(r, 16), wing, [k*r*.95, 0, z], w); m.rotation.x = -Math.PI/2; } return w; });
+    return { b, wings, i };
+  });
+  const tick = t => { for (const { b, wings, i } of flies) { const a = t*(.45 + i*.12) + i*2.1; b.position.set(5 + i*2.6 + Math.sin(a)*1.7, .95 + Math.sin(a*2.3)*.3 + i*.12, -2 + Math.cos(a*1.3)*.9); b.rotation.set(.5, a + 1.6, 0); const f = Math.sin(t*17 + i)*.95; wings[0].rotation.z = -f; wings[1].rotation.z = f; } };
+  tick(0);
+  return { group: g, tick };
 }

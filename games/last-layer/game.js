@@ -42,7 +42,7 @@ Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -5, near:
 const stations = STATIONS.map((o, i) => { const s = makeStation(i*LEN, LEN, o); scene.add(s.group); return s; });
 const before = makeStation(-LEN, LEN, STATIONS[0]); scene.add(before.group);
 for (const o of OBSTACLES) { const m = makeObstacle(o.kind); m.position.x = o.x; scene.add(m); }
-scene.add(makeGarden(END));
+const garden = makeGarden(END); scene.add(garden.group);
 const onion = makeOnion(); scene.add(onion.root);
 const chefs = CHEFS.map(c => { const m = makeChef(c.look); m.root.position.z = -1.75; scene.add(m.root); return m; });
 
@@ -268,6 +268,8 @@ function animate(dt) {
   puffs.instanceMatrix.needsUpdate = true;
   for (let i = shells.length; i--;) { const h = shells[i]; h.t -= dt; h.v.y -= 11*dt; h.m.position.addScaledVector(h.v, dt); h.m.rotation.x += h.r.x*dt; h.m.rotation.z += h.r.z*dt; if (h.t <= 0) { scene.remove(h.m); h.m.material.dispose(); shells.splice(i, 1); } }
   for (const st of stations) for (const f of st.flames) f.scale.y = 1 + Math.sin(clock*22 + f.id)*.25;
+  if (camX > END - 12) garden.tick(clock);
+  garden.group.visible = camX > END - 13;
   hintTime -= dt; if (hintTime <= 0 && $('hint').textContent) $('hint').textContent = '';
   shake = Math.max(0, shake - dt*.9);
 }
