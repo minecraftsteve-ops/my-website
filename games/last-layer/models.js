@@ -60,7 +60,8 @@ export function makeOnion() {
 
 // ---------- chefs ----------
 const TORSO = smoothProfile([[.7, -1.5], [.72, -.8], [.78, -.1], [.8, .55], [.79, 1.05], [.72, 1.42], [.5, 1.7], [.24, 1.84], [.2, 1.98]], 48);
-const torsoR = y => { for (let i = 1; i < TORSO.length; i++) if (TORSO[i].y >= y) return TORSO[i].x; return .2; };
+const lerpN = THREE.MathUtils.lerp;
+const torsoR = y => { for (let i = 1; i < TORSO.length; i++) if (TORSO[i].y >= y) { const a = TORSO[i - 1], b = TORSO[i]; return a.x + (b.x - a.x)*Math.max(0, (y - a.y)/(b.y - a.y || 1)); } return .2; };
 
 function toque(cloth, tall) {
   const g = new THREE.Group();
@@ -96,11 +97,23 @@ export function makeChef(o) {
   const cloth = mat(o.jacket, .85), skin = mat(o.skin, .55), hair = mat(o.hair, .8), accent = mat(o.accent, .7), dark = mat('#241a20', .4);
   const depth = .74 * (o.belly || 1), front = (x, y) => depth*Math.sqrt(Math.max(0, torsoR(y)**2 - x*x));
   mesh(new THREE.LatheGeometry(TORSO, 56), cloth, [0, 0, 0], torso, [o.wide || 1, 1, depth]);
-  // double-breasted jacket: overlapping front, piping and two rows of buttons
-  const w = o.wide || 1, seam = [];
-  for (let y = -.4; y <= 1.55; y += .15) { const x = .3 - Math.max(0, y - 1.1)*.5; seam.push([x*w, y, front(x, y) + .008]); }
-  tube(seam, .013, torso, accent);
-  for (const s of [-1, 1]) for (const y of [.62, .9, 1.18]) mesh(ball, accent, [s*.2*w, y, front(.2, y) + .012], torso, [.042, .042, .025]);
+  // double-breasted jacket: the front flap is a real layer of cloth, from under the collar down to the belt
+  const w = o.wide || 1, ease = THREE.MathUtils.smoothstep, LOW = .36, HIGH = 1.87, ROWS = 44, COLS = 18, THICK = .02;
+  const edge = y => .3 - .19*ease(y, 1.0, HIGH);
+  const on = (x, y, lift) => [x*w, y, front(x, y) + lift];
+  const pts = [], tris = [], hem = [], stitch = [];
+  for (let r = 0; r <= ROWS; r++) {
+    const y = lerpN(LOW, HIGH, r/ROWS), e = edge(y), left = -Math.min(.34, torsoR(y)*.8);
+    for (let c = 0; c <= COLS; c++) { const x = lerpN(left, e, c/COLS); pts.push(...on(x, y, -.004 + (THICK + .004)*ease(c/COLS, 0, .6))); }
+    pts.push(...on(e + .004, y, -.01));              // folds back to the coat, which gives the edge its shadow
+    hem.push(on(e, y, THICK - .002)); stitch.push(on(e - .045, y, THICK));
+    if (r) for (let c = 0; c <= COLS; c++) { const a = (r - 1)*(COLS + 2) + c, b = a + COLS + 2; tris.push(a, a + 1, b, b, a + 1, b + 1); }
+  }
+  const flap = new THREE.BufferGeometry(); flap.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); flap.setIndex(tris); flap.computeVertexNormals();
+  mesh(flap, cloth, [0, 0, 0], torso);
+  const line = (path, r, m) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map(p => V(...p))), 70, r, 8), m, [0, 0, 0], torso);
+  line(hem, .011, accent); line(stitch, .0035, mat('#' + new THREE.Color(o.jacket).lerp(new THREE.Color(o.accent), .35).getHexString(), .9));
+  for (const x of [-.2, .2]) for (const y of [.62, .9, 1.18]) mesh(ball, accent, on(x*(y > 1 ? .95 : 1), y, x > 0 ? THICK + .008 : .016), torso, [.042, .042, .025]);
   // apron, tied at the waist
   const apron = TORSO.filter(p => p.y < .42).map(p => new THREE.Vector2(p.x + .025, p.y));
   mesh(new THREE.LatheGeometry(apron, 40, -1.25, 2.5), mat(o.apron, .9, { side: THREE.DoubleSide }), [0, 0, 0], torso, [w, 1, depth]);
@@ -111,7 +124,9 @@ export function makeChef(o) {
   // neckerchief
   const scarf = mesh(new THREE.TorusGeometry(.25, .085, 12, 32), accent, [0, 1.88, .02], torso, [1, 1, 1]); scarf.rotation.x = Math.PI/2;
   mesh(ball, accent, [0, 1.8, .31], torso, [.085, .075, .06]);
-  for (const s of [-1, 1]) { const t = mesh(new THREE.ConeGeometry(.085, .27, 4), accent, [s*.075, 1.65, .4], torso, [1, 1, .35]); t.rotation.set(-.3, 0, s*.3); }
+  // the two loose ends lie flat against the coat
+  const slope = Math.atan2(front(.07, 1.52) - front(.07, 1.76), .24);
+  for (const s of [-1, 1]) { const t = mesh(box(.105, .27, .035, .017), accent, on(s*.075, 1.64, THICK + .022), torso); t.rotation.set(-slope, 0, s*.32); }
 
   // head
   head.position.set(0, 2.46, .04); torso.add(head);
