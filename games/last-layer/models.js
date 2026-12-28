@@ -104,7 +104,10 @@ export function makeChef(o) {
   // apron, tied at the waist
   const apron = TORSO.filter(p => p.y < .42).map(p => new THREE.Vector2(p.x + .025, p.y));
   mesh(new THREE.LatheGeometry(apron, 40, -1.25, 2.5), mat(o.apron, .9, { side: THREE.DoubleSide }), [0, 0, 0], torso, [w, 1, depth]);
-  const tie = mesh(new THREE.TorusGeometry(torsoR(.42) + .02, .035, 10, 60), accent, [0, .41, 0], torso, [w, depth, 1]); tie.rotation.x = Math.PI/2;
+  // a flat sash that follows the waist
+  mesh(new THREE.LatheGeometry([[-.02, .33], [.034, .345], [.042, .41], [.034, .475], [-.02, .49]].map(([d, y]) => new THREE.Vector2(torsoR(y) + d, y)), 56), accent, [0, 0, 0], torso, [w, 1, depth]);
+  // sloping shoulders, so the sleeves grow out of the jacket
+  for (const s of [-1, 1]) { const t = mesh(ball, cloth, [s*.47*w, 1.4, 0], torso, [.44, .3, .36]); t.rotation.z = -s*.5; }
   // neckerchief
   const scarf = mesh(new THREE.TorusGeometry(.25, .085, 12, 32), accent, [0, 1.88, .02], torso, [1, 1, 1]); scarf.rotation.x = Math.PI/2;
   mesh(ball, accent, [0, 1.8, .31], torso, [.085, .075, .06]);
@@ -118,7 +121,7 @@ export function makeChef(o) {
   mesh(ball, hair, [0, .1, -.07], head, [.462, .46, .42]);
   for (const s of [-1, 1]) {
     mesh(ball, skin, [s*.445, .0, -.02], head, [.075, .125, .09]);
-    mesh(ball, mat(o.blush, .7), [s*.25, -.12, .335], head, [.1, .07, .05]);
+    mesh(ball, mat(o.blush, .7), [s*.25, -.12, .3], head, [.1, .07, .045]);
     mesh(ball, skin, [s*.075, -.09, .455], head, [.055, .05, .06]);
   }
   mesh(ball, skin, [0, -.055, .47], head, [.09*(o.nose || 1), .1, .12*(o.nose || 1)]);
@@ -132,11 +135,11 @@ export function makeChef(o) {
     mesh(ball, mat('#ffffff', .1), [.02, .022, .096], iris, [.01, .01, .006]);
     const lid = mesh(lidGeo, skin, [0, 0, 0], e, [.117, .122, .1]);
     const low = mesh(lidGeo, skin, [0, 0, 0], e, [.115, .12, .098]);
-    const brow = mesh(new THREE.CapsuleGeometry(.03, .15, 6, 10), hair, [0, .185, .055], e);
+    const brow = mesh(new THREE.CapsuleGeometry(.03, .15, 6, 10), hair, [0, .185, .008], e);
     eyes.push({ iris, lid, low, brow, s });
   }
   const mouth = mesh(ball, mat('#5a1a22', .5), [0, -.3, .365], head, [.1, .03, .04]);
-  if (o.moustache) for (const s of [-1, 1]) tube([[0, -.185, .46], [s*.12, -.215, .455], [s*.23, -.2, .4], [s*.33, -.1, .33]], .042, head, hair);
+  if (o.moustache) for (const s of [-1, 1]) tube([[0, -.185, .425], [s*.12, -.215, .405], [s*.23, -.2, .335], [s*.32, -.11, .262]], .045, head, hair);
   if (o.beard) { mesh(ball, hair, [0, -.31, .06], head, [.35, .25, .345]); }
   if (o.bun) { mesh(ball, hair, [0, .02, -.46], head, [.2, .2, .18]); }
   const hat = toque(o.hat ? mat(o.hat, .85) : cloth, o.tall); hat.position.set(0, .34, -.03); hat.rotation.x = -.09; hat.rotation.z = o.tilt || 0; head.add(hat);
@@ -144,8 +147,8 @@ export function makeChef(o) {
   // arms are re-aimed every frame, so they are built one unit long and stretched into place
   const arms = [-1, 1].map(s => {
     const hand = new THREE.Group(); root.add(hand);
-    const upper = mesh(new THREE.CylinderGeometry(.2, .165, 1, 20), cloth, [0, 0, 0], root), fore = mesh(new THREE.CylinderGeometry(.165, .13, 1, 20), cloth, [0, 0, 0], root);
-    const shoulder = mesh(ball, cloth, [0, 0, 0], root, [.23, .23, .23]), elbow = mesh(ball, cloth, [0, 0, 0], root, [.168, .168, .168]);
+    const upper = mesh(new THREE.CylinderGeometry(.25, .165, 1, 20), cloth, [0, 0, 0], root), fore = mesh(new THREE.CylinderGeometry(.165, .13, 1, 20), cloth, [0, 0, 0], root);
+    const shoulder = mesh(ball, cloth, [0, 0, 0], root, [.27, .27, .27]), elbow = mesh(ball, cloth, [0, 0, 0], root, [.168, .168, .168]);
     const cuff = mesh(new THREE.CylinderGeometry(.145, .145, .13, 24), accent, [0, 0, 0], root);
     const armed = s === 1 || o.twin;
     mesh(ball, skin, [0, 0, -.07], hand, [.12, .12, .15]);
@@ -167,7 +170,8 @@ export function poseArm(chef, arm) {
   const a = arm.at.clone().applyEuler(chef.torso.rotation).add(chef.torso.position), h = arm.pos;
   const wrist = V(0, 0, -.2).applyEuler(arm.hand.rotation).add(h);
   const d = wrist.clone().sub(a), len = d.length(), L = Math.max(1.02, len*.505);
-  const bend = V(arm.s*.8, -1, -.15); d.normalize(); bend.addScaledVector(d, -bend.dot(d)).normalize();
+  const across = Math.min(1.6, Math.max(0, .7 - arm.s*(h.x - chef.torso.position.x)));   // reaching over to the other side
+  const bend = V(arm.s*.8, -1, -.15 + across*1.6); d.normalize(); bend.addScaledVector(d, -bend.dot(d)).normalize();
   const elbow = a.clone().add(wrist).multiplyScalar(.5).addScaledVector(bend, Math.sqrt(Math.max(0, L*L - len*len/4)));
   arm.hand.position.copy(h);
   arm.shoulder.position.copy(a); arm.elbow.position.copy(elbow);
@@ -208,19 +212,6 @@ const marbleTex = canvasTexture(512, 256, (g, w, h) => {
   for (let i = 0; i < 16; i++) { g.strokeStyle = `rgba(120,105,110,${.1 + Math.random()*.2})`; g.lineWidth = .6 + Math.random()*2; let x = Math.random()*w, y = 0; g.beginPath(); g.moveTo(x, y); while (y < h) { x += (Math.random() - .35)*50; y += 12 + Math.random()*22; g.lineTo(x, y); } g.stroke(); }
 }, 4, 1);
 
-// the dining room, seen through the pass
-const diningTex = canvasTexture(512, 256, (g, w, h) => {
-  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#3a1f1a'); bg.addColorStop(.6, '#6b3a24'); bg.addColorStop(1, '#2a1512'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
-  const glow = (x, y, r, c) => { const a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, c); a.addColorStop(1, 'rgba(255,180,90,0)'); g.fillStyle = a; g.fillRect(x - r, y - r, r*2, r*2); };
-  for (let i = 0; i < 26; i++) glow(Math.random()*w, 15 + Math.random()*110, 5 + Math.random()*13, 'rgba(255,205,130,.6)');
-  for (const x of [90, 256, 422]) {
-    g.strokeStyle = '#1c0e0b'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 66); g.stroke();
-    glow(x, 92, 95, 'rgba(255,200,120,.75)'); g.fillStyle = '#d9a24a'; g.beginPath(); g.arc(x, 82, 17, Math.PI, 0); g.fill();
-    g.fillStyle = '#fff6e8'; g.beginPath(); g.ellipse(x, 184, 62, 12, 0, 0, 7); g.fill(); g.fillStyle = '#e9d8c2'; g.fillRect(x - 60, 184, 120, 60);
-    for (const k of [-24, 22]) { g.fillStyle = 'rgba(255,240,215,.75)'; g.fillRect(x + k - 1, 160, 2, 20); g.beginPath(); g.ellipse(x + k, 154, 7, 10, 0, 0, 7); g.fill(); }
-    g.fillStyle = '#ffd98a'; g.fillRect(x - 3, 164, 6, 14); glow(x, 160, 22, 'rgba(255,225,150,.9)');
-  }
-});
 const glowTex = canvasTexture(128, 128, (g, w) => { const a = g.createRadialGradient(w/2, w*.12, 2, w/2, w*.12, w*.5); a.addColorStop(0, 'rgba(255,214,150,.85)'); a.addColorStop(.5, 'rgba(255,190,110,.22)'); a.addColorStop(1, 'rgba(255,180,100,0)'); g.fillStyle = a; g.fillRect(0, 0, w, w); });
 const slabTex = canvasTexture(1024, 768, (g, w, h) => {
   g.fillStyle = '#f1ece4'; g.fillRect(0, 0, w, h);
@@ -231,6 +222,13 @@ const slabTex = canvasTexture(1024, 768, (g, w, h) => {
 // a stack of plates or bowls, made as one shape so the game stays quick
 const stack = (n, step, wide, foot, tall) => { const p = [new THREE.Vector2(0, 0)]; for (let k = 0; k < n; k++) p.push(new THREE.Vector2(foot, k*step), new THREE.Vector2(wide, k*step + tall)); p.push(new THREE.Vector2(foot*.9, (n - 1)*step + tall*.5), new THREE.Vector2(0, (n - 1)*step + tall*.4)); return new THREE.LatheGeometry(p, 28); };
 
+// a ring of pointed flames that licks up around the bottom of a pot
+function flameRing(r, h) {
+  const geo = new THREE.CylinderGeometry(r, r*.72, h, 36, 1, true); geo.translate(0, h/2, 0);
+  const p = geo.attributes.position;
+  for (let i = 0; i <= 36; i++) if (i % 2) p.setY(i, h*.3); else p.setY(i, h*(.8 + .2*Math.cos(i*1.7*(i % 36 ? 1 : 0))));
+  return geo;
+}
 function stockpot(g, x, y, z, r, h, steel, brass) {
   mesh(new THREE.CylinderGeometry(r, r*.97, h, 36), steel, [x, y + h/2, z], g);
   mesh(new THREE.CylinderGeometry(r*1.04, r*1.04, .05, 36), steel, [x, y + h + .02, z], g);
@@ -258,7 +256,7 @@ export function makeStation(x0, len, o) {
   const hoodGeo = new THREE.ExtrudeGeometry(hood, { depth: len - .04, bevelEnabled: false }); hoodGeo.rotateY(Math.PI/2); hoodGeo.translate(.02, 0, 0);
   mesh(hoodGeo, steel, [0, 0, 0], g).castShadow = false;
   mesh(box(len - .04, .05, .04, .015), brass, [mid, 4.47, -2.73], g).castShadow = false;
-  const flames = [], blue = new THREE.MeshBasicMaterial({ color: '#4aa8ff', transparent: true, opacity: .85 }), paper = mat('#fff9ea', .9);
+  const flames = [], fire = new THREE.MeshBasicMaterial({ color: '#ff2f14', side: THREE.DoubleSide }), ember = new THREE.MeshBasicMaterial({ color: '#ff9328', side: THREE.DoubleSide }), herb = [mat('#4f8a3a', .7), mat('#79ad4c', .7)], paper = mat('#fff9ea', .9);
   const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: o.glow });
   const shade = mat('#d6a549', .25, { metalness: .85, side: THREE.DoubleSide });
   const heatLamp = (x, z = -3.1) => {
@@ -269,9 +267,13 @@ export function makeStation(x0, len, o) {
   };
   // every section stays inside its own 3.7 so nothing pokes through into the next room
   [3.1, 7.3, 11.5, 15.7, 19.9].forEach((x, n) => {
-    if (n % 2) {                                     // the pass: a brass-framed opening onto the dining room
-      mesh(box(3.7, 2.2, .1, .04), brass, [x, 2.2, -3.97], g);
-      const room = mesh(new THREE.PlaneGeometry(3.5, 2.0), new THREE.MeshBasicMaterial({ map: diningTex }), [x, 2.2, -3.9], g); room.castShadow = room.receiveShadow = false;
+    if (n % 2) {                                     // the pass: plates under the heat lamps, with herbs and order tickets above
+      mesh(box(3.5, .07, .5, .02), steel, [x, 2.05, -3.72], g); mesh(box(3.5, .03, .03, .01), brass, [x, 2.07, -3.46], g);
+      for (let i = 0; i < 5; i++) {                  // pots of fresh herbs
+        const px = x - 1.36 + i*.68;
+        mesh(new THREE.CylinderGeometry(.17, .13, .26, 24), i % 2 ? brass : china, [px, 2.21, -3.7], g);
+        for (let k = 0; k < 6; k++) mesh(ball, herb[(i + k)%2], [px + Math.cos(k*2.4)*.11, 2.42 + (k%3)*.07, -3.7 + Math.sin(k*2.4)*.09], g, [.09, .075, .08]);
+      }
       mesh(box(3.9, .09, .5, .03), steel, [x, 1.07, -3.72], g);
       for (const k of [-1.2, 0, 1.2]) {              // plates waiting to go out
         mesh(new THREE.CylinderGeometry(.3, .2, .04, 32), china, [x + k, 1.14, -3.66], g);
@@ -284,7 +286,7 @@ export function makeStation(x0, len, o) {
       mesh(box(3.7, .1, .86, .03), darkSteel, [x, .52, -3.43], g);
       for (let i = 0; i < 6; i++) { const k = mesh(new THREE.CylinderGeometry(.075, .075, .07, 20), brass, [x - 1.5 + i*.6, .2, -3.02], g); k.rotation.x = Math.PI/2; }
       [[-1.15, .4, .62], [0, .34, .4], [1.15, .42, .5]].forEach(([k, r, h]) => {
-        const f = mesh(new THREE.ConeGeometry(r*.8, .14, 20, 1, true), blue, [x + k, .62, -3.4], g); f.castShadow = false; flames.push(f);
+        for (const [m, w, t] of [[fire, 1.12, .3], [ember, 1.17, .16]]) { const f = mesh(flameRing(r*w, t), m, [x + k, .56, -3.4], g); f.castShadow = f.receiveShadow = false; flames.push(f); }
         stockpot(g, x + k, .68, -3.4, r, h, steel, brass);
       });
       for (const y of [2.1, 3.15]) { mesh(box(3.7, .07, .6, .02), steel, [x, y, -3.68], g); mesh(box(3.7, .03, .03, .01), brass, [x, y + .02, -3.37], g); }

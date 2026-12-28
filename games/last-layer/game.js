@@ -146,7 +146,7 @@ function chefThink(dt) {
   const c = G.chef, conf = CHEFS[G.stage], a = c.attack;
   c.cry = Math.max(0, c.cry - dt); c.t -= dt;
   const lo = G.stage*LEN + .9, hi = (G.stage + 1)*LEN - (G.stage === 2 ? 1.8 : .9);   // Nick stays clear of the garden wall
-  c.x = clamp(toward(c.x, a && a.locked ? a.aim : G.x + .35, 4.5, dt), lo, hi);
+  c.x = clamp(toward(c.x, a && a.locked ? a.aim - (a.kind === 'chop' ? (a.arm ? .6 : -.6) : 0) : G.x + .35, 4.5, dt), lo, hi);
   if (c.state === 'wait') { if (c.t <= 0 && !G.won) startAttack(c, conf); }
   else if (c.state === 'windup') {
     if (!a.locked) {
@@ -402,5 +402,5 @@ requestAnimationFrame(frame);
 // for testing on this computer only: lets a script play the game faster than real time
 if (location.hostname === 'localhost' && location.search.includes('test')) {
   removeEventListener('blur', pause);
-  window.T = { get G() { return G; }, get mode() { return mode; }, keys, step, animate, placeCamera, jump, releaseFumes, play, setMode, goHome, show, chefs, camera, END, OBSTACLES, drawHud, render: () => renderer.render(scene, camera), hold() { mode = 'hold'; } };
+  window.T = { get G() { return G; }, get mode() { return mode; }, keys, step, animate, placeCamera, jump, releaseFumes, play, setMode, goHome, show, chefs, camera, END, OBSTACLES, drawHud, render: () => renderer.render(scene, camera), THREE, scene, renderer, hold() { mode = 'hold'; } };
 }
